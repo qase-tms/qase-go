@@ -4,9 +4,9 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**Total** | Pointer to **int32** |  | [optional] 
-**Filtered** | Pointer to **int32** |  | [optional] 
-**Count** | Pointer to **int32** |  | [optional] 
+**Total** | Pointer to **int32** | A number of results in the project, counted up to the pagination bound. | [optional] 
+**Filtered** | Pointer to **int32** | A number of results that match the filters, counted up to the pagination bound. | [optional] 
+**Count** | Pointer to **int32** | A number of results in the current page. | [optional] 
 **Entities** | Pointer to [**[]Result**](Result.md) |  | [optional] 
 
 ## Methods

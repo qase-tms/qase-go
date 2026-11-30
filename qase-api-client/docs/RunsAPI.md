@@ -17,7 +17,7 @@ Method | HTTP request | Description
 
 ## CompleteRun
 
-> BaseResponse CompleteRun(ctx, code, id).Execute()
+> RunCompleteResponse CompleteRun(ctx, code, id).Execute()
 
 Complete a specific run
 
@@ -46,7 +46,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, "Error when calling `RunsAPI.CompleteRun``: %v\n", err)
 		fmt.Fprintf(os.Stderr, "Full HTTP response: %v\n", r)
 	}
-	// response from `CompleteRun`: BaseResponse
+	// response from `CompleteRun`: RunCompleteResponse
 	fmt.Fprintf(os.Stdout, "Response from `RunsAPI.CompleteRun`: %v\n", resp)
 }
 ```
@@ -72,7 +72,7 @@ Name | Type | Description  | Notes
 
 ### Return type
 
-[**BaseResponse**](BaseResponse.md)
+[**RunCompleteResponse**](RunCompleteResponse.md)
 
 ### Authorization
 

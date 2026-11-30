@@ -30,7 +30,7 @@ type ApiCompleteRunRequest struct {
 	id         int32
 }
 
-func (r ApiCompleteRunRequest) Execute() (*BaseResponse, *http.Response, error) {
+func (r ApiCompleteRunRequest) Execute() (*RunCompleteResponse, *http.Response, error) {
 	return r.ApiService.CompleteRunExecute(r)
 }
 
@@ -38,6 +38,11 @@ func (r ApiCompleteRunRequest) Execute() (*BaseResponse, *http.Response, error) 
 CompleteRun Complete a specific run
 
 This method allows to complete a specific run.
+
+`result.completion` is `pending_complete` while bulk results for the run
+are still in the queue: the run completes after the last of them.
+Otherwise it is the status of the finished run (`passed`, `failed`,
+`aborted`), the same value as `status_text` of the run.
 
 	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
 	@param code Code of project, where to search entities.
@@ -55,13 +60,13 @@ func (a *RunsAPIService) CompleteRun(ctx context.Context, code string, id int32)
 
 // Execute executes the request
 //
-//	@return BaseResponse
-func (a *RunsAPIService) CompleteRunExecute(r ApiCompleteRunRequest) (*BaseResponse, *http.Response, error) {
+//	@return RunCompleteResponse
+func (a *RunsAPIService) CompleteRunExecute(r ApiCompleteRunRequest) (*RunCompleteResponse, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodPost
 		localVarPostBody    interface{}
 		formFiles           []formFile
-		localVarReturnValue *BaseResponse
+		localVarReturnValue *RunCompleteResponse
 	)
 
 	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "RunsAPIService.CompleteRun")

@@ -152,7 +152,7 @@ type ApiDeleteSharedParameterRequest struct {
 	id         string
 }
 
-func (r ApiDeleteSharedParameterRequest) Execute() (*UuidResponse1, *http.Response, error) {
+func (r ApiDeleteSharedParameterRequest) Execute() (*UuidResponse, *http.Response, error) {
 	return r.ApiService.DeleteSharedParameterExecute(r)
 }
 
@@ -175,13 +175,13 @@ func (a *SharedParametersAPIService) DeleteSharedParameter(ctx context.Context, 
 
 // Execute executes the request
 //
-//	@return UuidResponse1
-func (a *SharedParametersAPIService) DeleteSharedParameterExecute(r ApiDeleteSharedParameterRequest) (*UuidResponse1, *http.Response, error) {
+//	@return UuidResponse
+func (a *SharedParametersAPIService) DeleteSharedParameterExecute(r ApiDeleteSharedParameterRequest) (*UuidResponse, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodDelete
 		localVarPostBody    interface{}
 		formFiles           []formFile
-		localVarReturnValue *UuidResponse1
+		localVarReturnValue *UuidResponse
 	)
 
 	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "SharedParametersAPIService.DeleteSharedParameter")
@@ -559,7 +559,7 @@ func (r ApiUpdateSharedParameterRequest) SharedParameterUpdate(sharedParameterUp
 	return r
 }
 
-func (r ApiUpdateSharedParameterRequest) Execute() (*UuidResponse1, *http.Response, error) {
+func (r ApiUpdateSharedParameterRequest) Execute() (*UuidResponse, *http.Response, error) {
 	return r.ApiService.UpdateSharedParameterExecute(r)
 }
 
@@ -580,13 +580,13 @@ func (a *SharedParametersAPIService) UpdateSharedParameter(ctx context.Context, 
 
 // Execute executes the request
 //
-//	@return UuidResponse1
-func (a *SharedParametersAPIService) UpdateSharedParameterExecute(r ApiUpdateSharedParameterRequest) (*UuidResponse1, *http.Response, error) {
+//	@return UuidResponse
+func (a *SharedParametersAPIService) UpdateSharedParameterExecute(r ApiUpdateSharedParameterRequest) (*UuidResponse, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodPatch
 		localVarPostBody    interface{}
 		formFiles           []formFile
-		localVarReturnValue *UuidResponse1
+		localVarReturnValue *UuidResponse
 	)
 
 	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "SharedParametersAPIService.UpdateSharedParameter")
