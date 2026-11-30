@@ -58,6 +58,28 @@ type TestCaseQuery struct {
 
 type _TestCaseQuery TestCaseQuery
 
+func (o *TestCaseQuery) validateStringEnumValues(data []byte) error {
+	var fields struct {
+		StepsType json.RawMessage `json:"steps_type,omitempty"`
+	}
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	if raw := fields.StepsType; raw != nil {
+		if string(raw) == "null" {
+			return fmt.Errorf("invalid null value for property %s", "steps_type")
+		}
+		var value string
+		if err := json.Unmarshal(raw, &value); err != nil {
+			return err
+		}
+		if value != "classic" && value != "gherkin" {
+			return fmt.Errorf("invalid value %q for property %s", value, "steps_type")
+		}
+	}
+	return nil
+}
+
 // NewTestCaseQuery instantiates a new TestCaseQuery object
 // This constructor will assign default values to properties that have it defined,
 // and makes sure properties required by API are set, but the set of arguments
@@ -1129,6 +1151,9 @@ func (o TestCaseQuery) ToMap() (map[string]interface{}, error) {
 }
 
 func (o *TestCaseQuery) UnmarshalJSON(data []byte) (err error) {
+	if err := o.validateStringEnumValues(data); err != nil {
+		return err
+	}
 	// This validates that all required properties are included in the JSON object
 	// by unmarshalling the object into a generic map with string keys and checking
 	// that every required field exists as a key in the generic map.

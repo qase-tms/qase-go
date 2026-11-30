@@ -15,34 +15,34 @@ import (
 	"encoding/json"
 )
 
-// checks if the UuidResponse1 type satisfies the MappedNullable interface at compile time
-var _ MappedNullable = &UuidResponse1{}
+// checks if the RunCompleteResponse type satisfies the MappedNullable interface at compile time
+var _ MappedNullable = &RunCompleteResponse{}
 
-// UuidResponse1 struct for UuidResponse1
-type UuidResponse1 struct {
-	Status *bool                    `json:"status,omitempty"`
-	Result *UuidResponseAllOfResult `json:"result,omitempty"`
+// RunCompleteResponse struct for RunCompleteResponse
+type RunCompleteResponse struct {
+	Status *bool                           `json:"status,omitempty"`
+	Result *RunCompleteResponseAllOfResult `json:"result,omitempty"`
 }
 
-// NewUuidResponse1 instantiates a new UuidResponse1 object
+// NewRunCompleteResponse instantiates a new RunCompleteResponse object
 // This constructor will assign default values to properties that have it defined,
 // and makes sure properties required by API are set, but the set of arguments
 // will change when the set of required properties is changed
-func NewUuidResponse1() *UuidResponse1 {
-	this := UuidResponse1{}
+func NewRunCompleteResponse() *RunCompleteResponse {
+	this := RunCompleteResponse{}
 	return &this
 }
 
-// NewUuidResponse1WithDefaults instantiates a new UuidResponse1 object
+// NewRunCompleteResponseWithDefaults instantiates a new RunCompleteResponse object
 // This constructor will only assign default values to properties that have it defined,
 // but it doesn't guarantee that properties required by API are set
-func NewUuidResponse1WithDefaults() *UuidResponse1 {
-	this := UuidResponse1{}
+func NewRunCompleteResponseWithDefaults() *RunCompleteResponse {
+	this := RunCompleteResponse{}
 	return &this
 }
 
 // GetStatus returns the Status field value if set, zero value otherwise.
-func (o *UuidResponse1) GetStatus() bool {
+func (o *RunCompleteResponse) GetStatus() bool {
 	if o == nil || IsNil(o.Status) {
 		var ret bool
 		return ret
@@ -52,7 +52,7 @@ func (o *UuidResponse1) GetStatus() bool {
 
 // GetStatusOk returns a tuple with the Status field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *UuidResponse1) GetStatusOk() (*bool, bool) {
+func (o *RunCompleteResponse) GetStatusOk() (*bool, bool) {
 	if o == nil || IsNil(o.Status) {
 		return nil, false
 	}
@@ -60,7 +60,7 @@ func (o *UuidResponse1) GetStatusOk() (*bool, bool) {
 }
 
 // HasStatus returns a boolean if a field has been set.
-func (o *UuidResponse1) HasStatus() bool {
+func (o *RunCompleteResponse) HasStatus() bool {
 	if o != nil && !IsNil(o.Status) {
 		return true
 	}
@@ -69,14 +69,14 @@ func (o *UuidResponse1) HasStatus() bool {
 }
 
 // SetStatus gets a reference to the given bool and assigns it to the Status field.
-func (o *UuidResponse1) SetStatus(v bool) {
+func (o *RunCompleteResponse) SetStatus(v bool) {
 	o.Status = &v
 }
 
 // GetResult returns the Result field value if set, zero value otherwise.
-func (o *UuidResponse1) GetResult() UuidResponseAllOfResult {
+func (o *RunCompleteResponse) GetResult() RunCompleteResponseAllOfResult {
 	if o == nil || IsNil(o.Result) {
-		var ret UuidResponseAllOfResult
+		var ret RunCompleteResponseAllOfResult
 		return ret
 	}
 	return *o.Result
@@ -84,7 +84,7 @@ func (o *UuidResponse1) GetResult() UuidResponseAllOfResult {
 
 // GetResultOk returns a tuple with the Result field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *UuidResponse1) GetResultOk() (*UuidResponseAllOfResult, bool) {
+func (o *RunCompleteResponse) GetResultOk() (*RunCompleteResponseAllOfResult, bool) {
 	if o == nil || IsNil(o.Result) {
 		return nil, false
 	}
@@ -92,7 +92,7 @@ func (o *UuidResponse1) GetResultOk() (*UuidResponseAllOfResult, bool) {
 }
 
 // HasResult returns a boolean if a field has been set.
-func (o *UuidResponse1) HasResult() bool {
+func (o *RunCompleteResponse) HasResult() bool {
 	if o != nil && !IsNil(o.Result) {
 		return true
 	}
@@ -100,12 +100,12 @@ func (o *UuidResponse1) HasResult() bool {
 	return false
 }
 
-// SetResult gets a reference to the given UuidResponseAllOfResult and assigns it to the Result field.
-func (o *UuidResponse1) SetResult(v UuidResponseAllOfResult) {
+// SetResult gets a reference to the given RunCompleteResponseAllOfResult and assigns it to the Result field.
+func (o *RunCompleteResponse) SetResult(v RunCompleteResponseAllOfResult) {
 	o.Result = &v
 }
 
-func (o UuidResponse1) MarshalJSON() ([]byte, error) {
+func (o RunCompleteResponse) MarshalJSON() ([]byte, error) {
 	toSerialize, err := o.ToMap()
 	if err != nil {
 		return []byte{}, err
@@ -113,7 +113,7 @@ func (o UuidResponse1) MarshalJSON() ([]byte, error) {
 	return json.Marshal(toSerialize)
 }
 
-func (o UuidResponse1) ToMap() (map[string]interface{}, error) {
+func (o RunCompleteResponse) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	if !IsNil(o.Status) {
 		toSerialize["status"] = o.Status
@@ -124,38 +124,38 @@ func (o UuidResponse1) ToMap() (map[string]interface{}, error) {
 	return toSerialize, nil
 }
 
-type NullableUuidResponse1 struct {
-	value *UuidResponse1
+type NullableRunCompleteResponse struct {
+	value *RunCompleteResponse
 	isSet bool
 }
 
-func (v NullableUuidResponse1) Get() *UuidResponse1 {
+func (v NullableRunCompleteResponse) Get() *RunCompleteResponse {
 	return v.value
 }
 
-func (v *NullableUuidResponse1) Set(val *UuidResponse1) {
+func (v *NullableRunCompleteResponse) Set(val *RunCompleteResponse) {
 	v.value = val
 	v.isSet = true
 }
 
-func (v NullableUuidResponse1) IsSet() bool {
+func (v NullableRunCompleteResponse) IsSet() bool {
 	return v.isSet
 }
 
-func (v *NullableUuidResponse1) Unset() {
+func (v *NullableRunCompleteResponse) Unset() {
 	v.value = nil
 	v.isSet = false
 }
 
-func NewNullableUuidResponse1(val *UuidResponse1) *NullableUuidResponse1 {
-	return &NullableUuidResponse1{value: val, isSet: true}
+func NewNullableRunCompleteResponse(val *RunCompleteResponse) *NullableRunCompleteResponse {
+	return &NullableRunCompleteResponse{value: val, isSet: true}
 }
 
-func (v NullableUuidResponse1) MarshalJSON() ([]byte, error) {
+func (v NullableRunCompleteResponse) MarshalJSON() ([]byte, error) {
 	return json.Marshal(v.value)
 }
 
-func (v *NullableUuidResponse1) UnmarshalJSON(src []byte) error {
+func (v *NullableRunCompleteResponse) UnmarshalJSON(src []byte) error {
 	v.isSet = true
 	return json.Unmarshal(src, &v.value)
 }

@@ -20,8 +20,11 @@ var _ MappedNullable = &ResultListResponseAllOfResult{}
 
 // ResultListResponseAllOfResult struct for ResultListResponseAllOfResult
 type ResultListResponseAllOfResult struct {
-	Total    *int32   `json:"total,omitempty"`
-	Filtered *int32   `json:"filtered,omitempty"`
+	// A number of results in the project, counted up to the pagination bound.
+	Total *int32 `json:"total,omitempty"`
+	// A number of results that match the filters, counted up to the pagination bound.
+	Filtered *int32 `json:"filtered,omitempty"`
+	// A number of results in the current page.
 	Count    *int32   `json:"count,omitempty"`
 	Entities []Result `json:"entities,omitempty"`
 }
