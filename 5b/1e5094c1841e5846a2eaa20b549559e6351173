@@ -1,0 +1,55 @@
+qase-api-client/api_runs.go
+  s_69e611107e341c::t_79710ba74b6e6a 33,42-46,63-64,69
+qase-api-client/api_shared_parameters.go
+  s_69e611107e341c::t_49f1291fd4656b 155,178-179,184,562,583-584,589
+qase-api-client/docs/ResultListResponseAllOfResult.md
+  s_69e611107e341c::t_33eeb753164762 7-9
+qase-api-client/docs/RunCompleteResponse.md
+  s_69e611107e341c::t_63cd42b72267c6 1,8,12,14,16,21,23,25,31,37,44,50,56,62,69,75
+qase-api-client/docs/RunCompleteResponseAllOfResult.md
+  s_69e611107e341c::t_c9e53758043952 1-56
+qase-api-client/docs/RunsAPI.md
+  s_69e611107e341c::t_b2c85fc9a2038e 20,49,75
+qase-api-client/docs/SharedParametersAPI.md
+  s_69e611107e341c::t_b32ab4cdb6dfd5 81,109,133,291,318,343
+qase-api-client/model_project_create.go
+  s_69e611107e341c::t_15a836bcc64956 28
+qase-api-client/model_requirement_query.go
+  s_69e611107e341c::t_bc66257f7e039b 40-74,480-482
+qase-api-client/model_result_list_response_all_of_result.go
+  s_69e611107e341c::t_153262b3f7dd95 23-27
+qase-api-client/model_run_complete_response.go
+  s_69e611107e341c::t_58ad310a4e29bd 18-19,21-24,27,31-32,36,39-40,45,55,63,72,77,79,87,95,103-104,108,116,127-128,132,136,141,145,150-151,154,158
+qase-api-client/model_run_complete_response_all_of_result.go
+  s_69e611107e341c::t_7746c22bde7c5f 1-125
+qase-api-client/model_shared_parameter_parameter.go
+  s_69e611107e341c::t_6abc599b76a362 62-65
+qase-api-client/model_test_case_parameter.go
+  s_69e611107e341c::t_e25052ef1a100d 88-91
+qase-api-client/model_test_case_parameter_create.go
+  s_69e611107e341c::t_d6f8fd724193bb 114-117
+qase-api-client/model_test_case_parameter_group.go
+  s_69e611107e341c::t_bca206401bb551 18,33-54,184-186,203-213,215
+qase-api-client/model_test_case_parameter_single.go
+  s_69e611107e341c::t_6d087421bb062d 18,33-54,184-186,203-213,215
+qase-api-client/model_test_case_query.go
+  s_69e611107e341c::t_23f4efd67d9c46 61-82,1154-1156
+qase-api-v2-client/client.go
+  s_69e611107e341c::t_c2a0bde457283a 63-70,76-83,91-213,320,323-325,327,339-359,366-368,403-414,614-622
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5b1e5094c1841e5846a2eaa20b549559e6351173",
+  "prompts": {},
+  "sessions": {
+    "s_69e611107e341c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "684901a6-9097-4079-8bdc-034987089df7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dmitrii Gridnev <dgridnev@qase.io>"
+    }
+  }
+}
