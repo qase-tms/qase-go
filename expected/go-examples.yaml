@@ -190,7 +190,7 @@ results:
       action: Cleanup step
       expected_result: Cleanup runs anyway
     execution:
-      status: failed
+      status: passed
 - title: Test with parameters
   signature: 104::suite01::simple::test_with_parameters
   testops_ids:
