@@ -247,7 +247,11 @@ const (
 // lockFile takes an exclusive lock shared between processes. O_EXCL file
 // creation is used instead of flock because it also works on Windows.
 func lockFile(path string) (func(), error) {
-	deadline := time.Now().Add(lockTimeout)
+	return lockFileWithin(path, lockTimeout)
+}
+
+func lockFileWithin(path string, timeout time.Duration) (func(), error) {
+	deadline := time.Now().Add(timeout)
 	for {
 		f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
 		if err == nil {

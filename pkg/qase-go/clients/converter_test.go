@@ -1,6 +1,7 @@
 package clients
 
 import (
+	"strconv"
 	"testing"
 	"time"
 
@@ -886,4 +887,49 @@ func TestV2Converter_GroupParametersSendValuesInParams(t *testing.T) {
 	if len(groups) != 1 || len(groups[0]) != 2 || groups[0][0] != "login" || groups[0][1] != "password" {
 		t.Errorf("param_groups = %v, want [[login password]]", groups)
 	}
+}
+
+func TestV2Converter_KeepsStartTimeOfATestThatJustStarted(t *testing.T) {
+	result := domain.NewTestResult("just started")
+	start := time.Now().UnixMilli()
+	end := start
+	result.Execution.StartTime = &start
+	result.Execution.EndTime = &end
+
+	apiResult, err := NewV2Converter().ConvertTestResult(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Moving it earlier would put it before a run created in the same second.
+	want := float64(start) / 1000.0
+	if got := apiResult.GetExecution().StartTime.Get(); got == nil || *got != want {
+		t.Errorf("start_time = %s, want %v", formatSeconds(got), want)
+	}
+}
+
+func TestV2Converter_ClampsFutureTimesToNow(t *testing.T) {
+	result := domain.NewTestResult("future")
+	future := time.Now().Add(time.Hour).UnixMilli()
+	result.Execution.StartTime = &future
+	result.Execution.EndTime = &future
+
+	before := float64(time.Now().UnixMilli()) / 1000.0
+	apiResult, err := NewV2Converter().ConvertTestResult(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after := float64(time.Now().UnixMilli()) / 1000.0
+	execution := apiResult.GetExecution()
+	for name, got := range map[string]*float64{"start_time": execution.StartTime.Get(), "end_time": execution.EndTime.Get()} {
+		if got == nil || *got < before || *got > after {
+			t.Errorf("%s = %s, want the current time", name, formatSeconds(got))
+		}
+	}
+}
+
+func formatSeconds(v *float64) string {
+	if v == nil {
+		return "unset"
+	}
+	return strconv.FormatFloat(*v, 'f', 3, 64)
 }

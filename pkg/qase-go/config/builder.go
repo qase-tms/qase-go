@@ -95,6 +95,24 @@ func (b *ConfigBuilder) WithRunID(id int64) *ConfigBuilder {
 	return b
 }
 
+// WithRunTitle sets the title of a run the reporter creates
+func (b *ConfigBuilder) WithRunTitle(title string) *ConfigBuilder {
+	b.config.TestOps.Run.Title = title
+	return b
+}
+
+// WithRunDescription sets the description of a run the reporter creates
+func (b *ConfigBuilder) WithRunDescription(description string) *ConfigBuilder {
+	b.config.TestOps.Run.Description = description
+	return b
+}
+
+// WithRunComplete sets whether the run is completed after results are sent
+func (b *ConfigBuilder) WithRunComplete(complete bool) *ConfigBuilder {
+	b.config.TestOps.Run.Complete = &complete
+	return b
+}
+
 // TestOps other configuration methods
 
 // WithDefect sets defect flag

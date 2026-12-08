@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sync"
+	"time"
 
 	"github.com/qase-tms/qase-go/pkg/qase-go/clients"
 	"github.com/qase-tms/qase-go/pkg/qase-go/config"
@@ -121,11 +122,6 @@ func (cr *CoreReporter) initializeReporter() error {
 			Config: cr.config,
 		})
 	case "testops":
-		// Check if run ID is provided
-		if cr.config.TestOps.Run.ID == nil {
-			return fmt.Errorf("test run ID is required for TestOps mode - set %s environment variable or id in run config", config.QaseTestOpsRunIDEnvVar)
-		}
-
 		// Try to create TestOps reporter
 		client, err := cr.createTestOpsClient()
 		if err != nil {
@@ -139,7 +135,11 @@ func (cr *CoreReporter) initializeReporter() error {
 			return fmt.Errorf("failed to create TestOps client: %w", err)
 		}
 
-		cr.reporter = NewTestOpsReporterWithConfig(client, *cr.config.TestOps.Run.ID, cr.config)
+		reporter, err := newTestOpsReporterForConfig(client, cr.config)
+		if err != nil {
+			return err
+		}
+		cr.reporter = reporter
 	case "off":
 		return fmt.Errorf("reporting is disabled (mode: off)")
 	default:
@@ -157,15 +157,15 @@ func (cr *CoreReporter) initializeFallback() error {
 			Config: cr.config,
 		})
 	case "testops":
-		// Try to create TestOps client for fallback
-		if cr.config.TestOps.Run.ID == nil {
-			return fmt.Errorf("test run ID is required for TestOps fallback mode")
-		}
 		client, err := cr.createTestOpsClient()
 		if err != nil {
 			return fmt.Errorf("failed to create TestOps client for fallback: %w", err)
 		}
-		cr.fallback = NewTestOpsReporterWithConfig(client, *cr.config.TestOps.Run.ID, cr.config)
+		fallback, err := newTestOpsReporterForConfig(client, cr.config)
+		if err != nil {
+			return fmt.Errorf("failed to create TestOps fallback: %w", err)
+		}
+		cr.fallback = fallback
 	case "off":
 		// No fallback configured
 		cr.fallback = nil
@@ -186,8 +186,24 @@ func (a *TestOpsClientAdapter) UploadResults(ctx context.Context, runID int64, r
 	return a.client.UploadResults(ctx, runID, results)
 }
 
+// CreateRun creates an automated test run
+func (a *TestOpsClientAdapter) CreateRun(ctx context.Context, title, description string, startTime time.Time) (int64, error) {
+	return a.client.CreateRun(ctx, title, description, startTime)
+}
+
+// CompleteRun marks a test run as completed
+func (a *TestOpsClientAdapter) CompleteRun(ctx context.Context, runID int64) error {
+	return a.client.CompleteRun(ctx, runID)
+}
+
 // createTestOpsClient creates a TestOps client based on configuration
 func (cr *CoreReporter) createTestOpsClient() (TestOpsClient, error) {
+	if cr.config.TestOps.API.Token == "" {
+		return nil, fmt.Errorf("API token is required - set %s environment variable or api.token in testops config", config.QaseTestOpsAPITokenEnvVar)
+	}
+	if cr.config.TestOps.Project == "" {
+		return nil, fmt.Errorf("project code is required - set %s environment variable or project in testops config", config.QaseTestOpsProjectEnvVar)
+	}
 	// Use the existing UnifiedClient from the clients package
 	// Pass hostData from CoreReporter
 	client, err := clients.NewUnifiedClientWithHostData(cr.config, cr.hostData)
@@ -244,6 +260,21 @@ func (cr *CoreReporter) AddResult(result *domain.TestResult) error {
 		}
 	}
 
+	return nil
+}
+
+// StartTestRun tells the main reporter that this test binary has started.
+// Only the TestOps reporter uses it, to share one created run between the
+// packages of a `go test ./...` invocation.
+func (cr *CoreReporter) StartTestRun(ctx context.Context) error {
+	cr.mutex.Lock()
+	defer cr.mutex.Unlock()
+
+	if starter, ok := cr.reporter.(interface {
+		StartTestRun(ctx context.Context) error
+	}); ok {
+		return starter.StartTestRun(ctx)
+	}
 	return nil
 }
 

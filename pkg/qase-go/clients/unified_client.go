@@ -3,6 +3,7 @@ package clients
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/qase-tms/qase-go/pkg/qase-go/config"
 	"github.com/qase-tms/qase-go/pkg/qase-go/domain"
@@ -136,6 +137,16 @@ func (c *UnifiedClient) UploadResults(ctx context.Context, runID int64, results 
 	logging.Debug("Upload summary: %d results uploaded", successfulUploads)
 
 	return nil
+}
+
+// CreateRun creates an automated test run in the configured project
+func (c *UnifiedClient) CreateRun(ctx context.Context, title, description string, startTime time.Time) (int64, error) {
+	return c.v1Client.CreateRun(ctx, c.projectCode, title, description, startTime)
+}
+
+// CompleteRun marks a test run in the configured project as completed
+func (c *UnifiedClient) CompleteRun(ctx context.Context, runID int64) error {
+	return c.v1Client.CompleteRun(ctx, c.projectCode, runID)
 }
 
 // GetProjectCode returns the project code

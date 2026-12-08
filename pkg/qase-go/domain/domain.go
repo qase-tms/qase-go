@@ -5,7 +5,7 @@ package domain
 
 const (
 	// Version is the current version of the domain package
-	Version = "1.2.3"
+	Version = "1.3.0"
 	
 	// PackageName is the name of this package
 	PackageName = "qase-go-domain"

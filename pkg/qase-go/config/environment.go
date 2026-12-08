@@ -9,14 +9,17 @@ const (
 	QaseCaptureLogsEnvVar = "QASE_CAPTURE_LOGS"
 
 	// TestOps Configuration
-	QaseTestOpsAPITokenEnvVar     = "QASE_TESTOPS_API_TOKEN"
-	QaseTestOpsProjectEnvVar      = "QASE_TESTOPS_PROJECT"
-	QaseTestOpsRunIDEnvVar        = "QASE_TESTOPS_RUN_ID"
-	QaseTestOpsAPIHostEnvVar      = "QASE_TESTOPS_API_HOST"
-	QaseTestOpsDefectEnvVar       = "QASE_TESTOPS_DEFECT"
-	QaseTestOpsBatchSizeEnvVar    = "QASE_TESTOPS_BATCH_SIZE"
-	QaseTestOpsStatusFilterEnvVar = "QASE_TESTOPS_STATUS_FILTER"
-	QaseStatusMappingEnvVar       = "QASE_STATUS_MAPPING"
+	QaseTestOpsAPITokenEnvVar       = "QASE_TESTOPS_API_TOKEN"
+	QaseTestOpsProjectEnvVar        = "QASE_TESTOPS_PROJECT"
+	QaseTestOpsRunIDEnvVar          = "QASE_TESTOPS_RUN_ID"
+	QaseTestOpsRunTitleEnvVar       = "QASE_TESTOPS_RUN_TITLE"
+	QaseTestOpsRunDescriptionEnvVar = "QASE_TESTOPS_RUN_DESCRIPTION"
+	QaseTestOpsRunCompleteEnvVar    = "QASE_TESTOPS_RUN_COMPLETE"
+	QaseTestOpsAPIHostEnvVar        = "QASE_TESTOPS_API_HOST"
+	QaseTestOpsDefectEnvVar         = "QASE_TESTOPS_DEFECT"
+	QaseTestOpsBatchSizeEnvVar      = "QASE_TESTOPS_BATCH_SIZE"
+	QaseTestOpsStatusFilterEnvVar   = "QASE_TESTOPS_STATUS_FILTER"
+	QaseStatusMappingEnvVar         = "QASE_STATUS_MAPPING"
 
 	// Report Configuration
 	QaseReportDriverEnvVar           = "QASE_REPORT_DRIVER"

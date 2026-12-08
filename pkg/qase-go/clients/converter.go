@@ -73,10 +73,11 @@ func (c *V2Converter) ConvertTestResult(result *domain.TestResult) (*api_v2_clie
 			startTimeSeconds = float64(startTime)
 		}
 
-		// Ensure time is not in the future (API requirement)
-		now := float64(time.Now().Unix())
-		if startTimeSeconds > now {
-			startTimeSeconds = now - 1.0 // Set to 1 second ago
+		// Ensure time is not in the future (API requirement). Compare with
+		// the exact time: against the whole second, a test that started in
+		// the current second was moved before the start of its run.
+		if now := nowSeconds(); startTimeSeconds > now {
+			startTimeSeconds = now
 		}
 
 		execution.SetStartTime(startTimeSeconds)
@@ -93,8 +94,7 @@ func (c *V2Converter) ConvertTestResult(result *domain.TestResult) (*api_v2_clie
 		}
 
 		// Ensure time is not in the future (API requirement)
-		now := float64(time.Now().Unix())
-		if endTimeSeconds > now {
+		if now := nowSeconds(); endTimeSeconds > now {
 			endTimeSeconds = now
 		}
 
@@ -199,6 +199,10 @@ func (c *V2Converter) ConvertTestResult(result *domain.TestResult) (*api_v2_clie
 	}
 
 	return apiResult, nil
+}
+
+func nowSeconds() float64 {
+	return float64(time.Now().UnixMilli()) / 1000.0
 }
 
 // ConvertTestStep converts domain.TestStep to api_v2_client.ResultStep

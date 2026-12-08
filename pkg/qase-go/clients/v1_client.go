@@ -4,8 +4,10 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/qase-tms/qase-go/pkg/qase-go/domain"
 	api_v1_client "github.com/qase-tms/qase-go/qase-api-client"
@@ -101,6 +103,45 @@ func (c *V1Client) UploadAttachment(ctx context.Context, projectCode string, fil
 		return "", err
 	}
 	return hashes[0], nil
+}
+
+// CreateRun creates an automated test run and returns its ID. Results sent to
+// the run must not start before startTime.
+func (c *V1Client) CreateRun(ctx context.Context, projectCode, title, description string, startTime time.Time) (int64, error) {
+	run := api_v1_client.NewRunCreate(title)
+	run.SetIsAutotest(true)
+	run.SetStartTime(startTime.UTC().Format("2006-01-02 15:04:05"))
+	if description != "" {
+		run.SetDescription(description)
+	}
+
+	resp, r, err := c.client.RunsAPI.CreateRun(c.authContext(ctx), projectCode).RunCreate(*run).Execute()
+	if err != nil {
+		return 0, NewQaseApiError(err.Error(), extractBody(r))
+	}
+	result, ok := resp.GetResultOk()
+	if !ok || result.GetId() == 0 {
+		return 0, fmt.Errorf("no run ID returned from API")
+	}
+	return result.GetId(), nil
+}
+
+// CompleteRun marks a test run as completed
+func (c *V1Client) CompleteRun(ctx context.Context, projectCode string, runID int64) error {
+	if runID <= 0 || runID > math.MaxInt32 {
+		return fmt.Errorf("run ID %d is out of range", runID)
+	}
+	_, r, err := c.client.RunsAPI.CompleteRun(c.authContext(ctx), projectCode, int32(runID)).Execute()
+	if err != nil {
+		return NewQaseApiError(err.Error(), extractBody(r))
+	}
+	return nil
+}
+
+func (c *V1Client) authContext(ctx context.Context) context.Context {
+	return context.WithValue(ctx, api_v1_client.ContextAPIKeys, map[string]api_v1_client.APIKey{
+		"TokenAuth": {Key: c.config.APIToken},
+	})
 }
 
 // NewQaseApiError creates a new Qase API error

@@ -39,20 +39,23 @@ func (m *MockReporter) CompleteTestRun(ctx context.Context) error {
 	return nil
 }
 
-func TestCoreReporter_FallbackLogic(t *testing.T) {
+func TestCoreReporter_TestOpsWithoutRunIDCreatesRunLater(t *testing.T) {
 	cfg := config.NewConfig()
 	cfg.Mode = "testops"
 	cfg.Fallback = "report"
-	cfg.Report.Connection.Local.Path = "/tmp/test-reports"
-	// Don't set run ID - this should fail with error, not use fallback
+	cfg.TestOps.API.Token = "token"
+	cfg.TestOps.Project = "DEMO"
 
-	// Create core reporter - this should fail because run ID is required
 	reporter, err := NewCoreReporter(cfg)
-	if err == nil {
-		t.Error("Expected error when run ID is not provided for TestOps mode")
+	if err != nil {
+		t.Fatalf("a run ID must not be required: %v", err)
 	}
-	if reporter != nil {
-		t.Error("Expected nil reporter when run ID is not provided for TestOps mode")
+	testops, ok := reporter.reporter.(*TestOpsReporter)
+	if !ok {
+		t.Fatalf("main reporter = %T, want *TestOpsReporter", reporter.reporter)
+	}
+	if testops.run == nil || testops.run.knownID() != 0 {
+		t.Error("the run must be created when results are sent, not at start")
 	}
 }
 
@@ -103,15 +106,18 @@ func TestCoreReporter_FallbackBecomesMain(t *testing.T) {
 	cfg := config.NewConfig()
 	cfg.Mode = "testops"
 	cfg.Fallback = "report"
-	cfg.Report.Connection.Local.Path = "/tmp/test-reports"
-	// Don't set run ID - this should fail with error, not use fallback
+	cfg.Report.Connection.Local.Path = t.TempDir()
+	// No token: the TestOps client cannot be created, so the fallback takes over.
 
 	reporter, err := NewCoreReporter(cfg)
-	if err == nil {
-		t.Error("Expected error when run ID is not provided for TestOps mode")
+	if err != nil {
+		t.Fatalf("expected the fallback to take over, got error: %v", err)
 	}
-	if reporter != nil {
-		t.Error("Expected nil reporter when run ID is not provided for TestOps mode")
+	if _, ok := reporter.reporter.(*FileReporter); !ok {
+		t.Errorf("main reporter = %T, want the file fallback", reporter.reporter)
+	}
+	if reporter.fallback != nil {
+		t.Error("fallback should have become the main reporter")
 	}
 }
 

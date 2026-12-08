@@ -548,6 +548,7 @@ func ResetGlobal() {
 // TestMain is a function that should be called in test main to properly complete the test run
 func TestMain(m *testing.M) {
 	atomic.StoreInt32(&testMainRunning, 1)
+	startTestRun()
 	// Run the tests
 	code := m.Run()
 
@@ -564,6 +565,7 @@ func TestMain(m *testing.M) {
 // This ensures that results are sent for each package individually
 func TestMainForPackage(m *testing.M) {
 	atomic.StoreInt32(&testMainRunning, 1)
+	startTestRun()
 	// Run the tests
 	code := m.Run()
 
@@ -574,6 +576,15 @@ func TestMainForPackage(m *testing.M) {
 
 	// Exit with the test result code
 	os.Exit(code)
+}
+
+func startTestRun() {
+	if reporter == nil {
+		return
+	}
+	if err := reporter.StartTestRun(context.Background()); err != nil {
+		logging.Warn("Warning: failed to register in the shared test run: %v", err)
+	}
 }
 
 // CompleteTestRun completes the test run and sends all results
