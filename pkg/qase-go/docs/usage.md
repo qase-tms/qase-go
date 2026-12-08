@@ -284,7 +284,27 @@ For a failed test, Qase receives the status and a stacktrace, but not the text o
 
 A step gets its own status: `failed` when it fails or panics, `skipped` when it calls `t.Skip`, otherwise `passed`. A non-fatal `t.Error` inside a step that runs after an earlier failure can't be told apart from that failure, so such a step is reported as `passed`.
 
-The reporter keeps one current test per package. Tests wrapped in `qase.Test` must not call `t.Parallel()`, and `qase.Test` calls must not be nested.
+### Parallel Tests and Subtests
+
+Tests wrapped in `qase.Test` can call `t.Parallel()` and can be nested with `t.Run`: each `qase.Test` reports its own result with its own steps. A `qase.Step` inside a `t.Run` subtest without its own `qase.Test` is added to the enclosing test.
+
+`qase.AddMessage`, `qase.AddAttachments` and `qase.AttachContent` don't take `t`, so in parallel tests they can't tell which test is calling them and are ignored with a warning. Use `qase.AddMessageT`, `qase.AddAttachmentsT` and `qase.AttachContentT` there:
+
+```go
+func TestCheckout(t *testing.T) {
+    for _, region := range []string{"eu", "us"} {
+        region := region
+        t.Run(region, func(t *testing.T) {
+            t.Parallel()
+            qase.Test(t, qase.TestMetadata{Title: "Checkout in " + region}, func() {
+                qase.Step(t, qase.StepMetadata{Name: "Pay"}, func() {
+                    qase.AddMessageT(t, "paid in "+region)
+                })
+            })
+        })
+    }
+}
+```
 
 ## Step Metadata
 
@@ -474,7 +494,7 @@ qase.ElementsMatch(t, listA, listB, "message")
 
 ### Add Messages
 
-Use `qase.AddMessage` to add informational messages to the test result. Messages added inside a step also go to the test result, not to the step:
+Use `qase.AddMessage` to add informational messages to the test result. Messages added inside a step also go to the test result, not to the step. In parallel tests use `qase.AddMessageT(t, message)`, see [Parallel Tests and Subtests](#parallel-tests-and-subtests):
 
 ```go
 qase.Step(t, qase.StepMetadata{
@@ -663,7 +683,7 @@ If you're using GitHub, we provide ready-to-use actions:
 
 ### Attachments
 
-Add screenshots, logs, and other files to test results:
+Add screenshots, logs, and other files to test results. In parallel tests use `qase.AddAttachmentsT(t, paths...)` and `qase.AttachContentT(t, name, content, mimeType)`:
 
 ```go
 func TestWithAttachments(t *testing.T) {

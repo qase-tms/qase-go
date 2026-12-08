@@ -64,8 +64,8 @@ func TestErrorDetailsCapture(t *testing.T) {
 	result := domain.NewTestResult("Test Error Details Capture")
 
 	// Set current test result
-	setCurrentTestResult(result)
-	defer clearCurrentTestResult()
+	beginResult(t, result)
+	defer endResult(t, result)
 
 	// Simulate a failed assertion by manually setting error details
 	errorDetails := &domain.ErrorDetails{
@@ -106,8 +106,8 @@ func TestErrorDetailsWithValues(t *testing.T) {
 	result := domain.NewTestResult("Test Error Details With Values")
 
 	// Set current test result
-	setCurrentTestResult(result)
-	defer clearCurrentTestResult()
+	beginResult(t, result)
+	defer endResult(t, result)
 
 	// Simulate a failed assertion with values by manually setting error details
 	errorDetails := &domain.ErrorDetails{
@@ -150,8 +150,8 @@ func TestEnhancedErrorMessages(t *testing.T) {
 	result := domain.NewTestResult("Test Enhanced Error Messages")
 
 	// Set current test result
-	setCurrentTestResult(result)
-	defer clearCurrentTestResult()
+	beginResult(t, result)
+	defer endResult(t, result)
 
 	// Simulate enhanced error message by manually setting error details
 	errorDetails := &domain.ErrorDetails{
@@ -189,8 +189,8 @@ func TestStepFunctionality(t *testing.T) {
 	result := domain.NewTestResult("Test Step Functionality")
 
 	// Set current test result
-	setCurrentTestResult(result)
-	defer clearCurrentTestResult()
+	beginResult(t, result)
+	defer endResult(t, result)
 
 	// Execute a step
 	Step(t, StepMetadata{
@@ -246,12 +246,10 @@ func TestStepFailure(t *testing.T) {
 	// Create a test result manually to test step failure handling
 	result := domain.NewTestResult("Test Step Failure")
 
-	// Set current test result
-	setCurrentTestResult(result)
-	defer clearCurrentTestResult()
-
-	// Create a separate testing.T to avoid affecting the main test
+	// A separate testing.T keeps the failure out of this test.
 	testT := &testing.T{}
+	beginResult(testT, result)
+	defer endResult(testT, result)
 
 	// Execute a step that will fail
 	Step(testT, StepMetadata{
@@ -290,8 +288,8 @@ func TestNestedSteps(t *testing.T) {
 	result := domain.NewTestResult("Test Nested Steps")
 
 	// Set current test result
-	setCurrentTestResult(result)
-	defer clearCurrentTestResult()
+	beginResult(t, result)
+	defer endResult(t, result)
 
 	// Execute a main step with nested steps
 	Step(t, StepMetadata{
