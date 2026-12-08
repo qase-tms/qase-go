@@ -1,0 +1,65 @@
+pkg/qase-go/clients/converter_test.go
+  s_b0c517b0bab0fb::t_d7372c002c722c 865-889
+pkg/qase-go/clients/converter.go
+  s_b0c517b0bab0fb::t_33b8363a03feb3 8,179-181,713,716-717,720,722-734,736
+  s_b0c517b0bab0fb::t_8e3546e28bf7c0 715,718-719
+pkg/qase-go/qase/result_status_test.go
+  s_b0c517b0bab0fb::t_a55ae2fbcf5366 1-287
+pkg/qase-go/qase/qase.go
+  s_b0c517b0bab0fb::t_05dfa6916a063f 4,11,14,31-32,38-39,57-67,85-93,109,114,135-148,151,162-163,165-172,175-192,194-208,210-222,224-228,230-244,254-256,264-266,327-329,331-332,343-349,351-361,371-374,383,550,566
+changelog.md
+  s_b0c517b0bab0fb::t_e1137f370055df 1-29
+pkg/qase-go/reporters/file_reporter_test.go
+  s_b0c517b0bab0fb::t_95209646d33bd3 6,9,397-442
+  s_b0c517b0bab0fb::t_edb33f8bfad8e4 380-396,443-444
+pkg/qase-go/docs/usage.md
+  s_b0c517b0bab0fb::t_718b57c6647ef2 60,81,86-89,111,120-121,125,141,154-157,166,230-232,254,258-285,358,386-387,393-395,407,474,593,623,642,668,797-798,831-832
+pkg/qase-go/reporters/file_reporter.go
+  s_b0c517b0bab0fb::t_5035656a621466 211,213-217,219,233,240-293,295
+  s_b0c517b0bab0fb::t_d7372c002c722c 10,31-38,449-461,474
+  s_b0c517b0bab0fb::t_9b3fabc5b6ab75 294,296
+pkg/qase-go/domain/domain.go
+  s_b0c517b0bab0fb::t_e1137f370055df 8
+pkg/qase-go/clients/v2_client.go
+  s_b0c517b0bab0fb::t_2c1d14dc8c2e33 58-66
+  s_b0c517b0bab0fb::t_efb09a2ef4d9f6 8
+pkg/qase-go/reporters/core_status_mapping_test.go
+  s_b0c517b0bab0fb::t_7cd8edc151533f 164,166-167,169-183,186,189,191-194,196-199
+pkg/qase-go/docs/status_mapping.md
+  s_b0c517b0bab0fb::t_1e49e01c97f083 14-15,17-20,167,185-186
+pkg/qase-go/README.md
+  s_b0c517b0bab0fb::t_936f3908082b05 4,12,23,29,81,96-97,100,119-129,133-141,143-147,227-228,231,233,235,237,239,243-244,250
+  s_b0c517b0bab0fb::t_a0754920b7a5d7 132,142
+  s_b0c517b0bab0fb::t_7689ed825add4c 130-131
+pkg/qase-go/reporters/core.go
+  s_b0c517b0bab0fb::t_696ad3d7eaf8ce 31-34,87-97,229-230,265-269,288-290
+pkg/qase-go/clients/v1_client.go
+  s_b0c517b0bab0fb::t_6be127fd9092de 33-35
+pkg/qase-go/clients/http_test.go
+  s_b0c517b0bab0fb::t_2c1d14dc8c2e33 131-132
+  s_b0c517b0bab0fb::t_9c9b7c9df44ca8 1-130,133-134
+pkg/qase-go/reporters/testops.go
+  s_b0c517b0bab0fb::t_d3a4ac56b8838b 115,138
+pkg/qase-go/reporters/testops_test.go
+  s_b0c517b0bab0fb::t_a80870c931582f 529-541
+pkg/qase-go/clients/http.go
+  s_b0c517b0bab0fb::t_2ffdee312ac243 1-109
+pkg/qase-go/reporters/core_fallback_test.go
+  s_b0c517b0bab0fb::t_e61a546a322234 279-324
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f3d5816969e029ac75bf3245b0ca7b7021967993",
+  "prompts": {},
+  "sessions": {
+    "s_b0c517b0bab0fb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a8b62a70-7f30-4963-89eb-521612cf6d50",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dmitrii Gridnev <dgridnev@qase.io>"
+    }
+  }
+}
