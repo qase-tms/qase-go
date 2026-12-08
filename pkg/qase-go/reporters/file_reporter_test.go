@@ -3,8 +3,10 @@ package reporters
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -373,5 +375,70 @@ func TestFileReporter_WorkflowIntegration(t *testing.T) {
 		if _, err := os.Stat(resultPath); os.IsNotExist(err) {
 			t.Errorf("result file was not created: %s", resultPath)
 		}
+	}
+}
+
+func TestFileReporter_GroupParametersInReport(t *testing.T) {
+	r := NewFileReporter(FileReporterConfig{Config: config.NewConfig()})
+	result := domain.NewTestResult("group params")
+	result.SetParam("browser", "chrome")
+	result.SetGroupParam("password", "secret")
+	result.SetGroupParam("login", "admin")
+
+	got := r.convertResult(result)
+
+	for k, v := range map[string]string{"browser": "chrome", "login": "admin", "password": "secret"} {
+		if got.Params[k] != v {
+			t.Errorf("params[%q] = %q, want %q", k, got.Params[k], v)
+		}
+	}
+	if len(got.ParamGroups) != 1 || len(got.ParamGroups[0]) != 2 || got.ParamGroups[0][0] != "login" || got.ParamGroups[0][1] != "password" {
+		t.Errorf("param_groups = %v, want [[login password]]", got.ParamGroups)
+	}
+}
+
+func TestFileReporter_ConcurrentRunsMergeIntoOneRunFile(t *testing.T) {
+	dir := t.TempDir()
+	const writers = 8
+
+	var wg sync.WaitGroup
+	errs := make(chan error, writers)
+	for i := 0; i < writers; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			cfg := config.NewConfig()
+			cfg.Report.Connection.Local.Path = dir
+			r := NewFileReporter(FileReporterConfig{Config: cfg})
+			result := domain.NewTestResult(fmt.Sprintf("test %d", i))
+			result.Execution.Status = domain.StatusPassed
+			if err := r.AddResult(result); err != nil {
+				errs <- err
+				return
+			}
+			errs <- r.CompleteTestRun(context.Background())
+		}(i)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatalf("CompleteTestRun: %v", err)
+		}
+	}
+
+	data, err := os.ReadFile(filepath.Join(dir, "run.json"))
+	if err != nil {
+		t.Fatalf("read run.json: %v", err)
+	}
+	var run RunReport
+	if err := json.Unmarshal(data, &run); err != nil {
+		t.Fatalf("parse run.json: %v", err)
+	}
+	if run.Stats.Total != writers {
+		t.Errorf("run.json total = %d, want %d: concurrent writers lost results", run.Stats.Total, writers)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "run.json.lock")); !os.IsNotExist(err) {
+		t.Errorf("lock file left behind: %v", err)
 	}
 }

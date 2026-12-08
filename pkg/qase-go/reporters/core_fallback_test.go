@@ -276,3 +276,49 @@ func TestCoreReporter_InvalidFallback(t *testing.T) {
 		t.Error("Expected nil reporter for invalid fallback")
 	}
 }
+
+// uploadFailingReporter accepts results but fails when asked to send them,
+// like a TestOps reporter whose upload is rejected at the end of the run.
+type uploadFailingReporter struct {
+	results []*domain.TestResult
+}
+
+func (r *uploadFailingReporter) AddResult(result *domain.TestResult) error {
+	r.results = append(r.results, result)
+	return nil
+}
+
+func (r *uploadFailingReporter) CompleteTestRun(ctx context.Context) error {
+	return fmt.Errorf("upload failed")
+}
+
+func TestCoreReporter_FallbackReceivesResultsWhenUploadFails(t *testing.T) {
+	main := &uploadFailingReporter{}
+	fallback := NewMockReporter(false)
+	cr := &CoreReporter{
+		config:        config.NewConfig(),
+		reporter:      main,
+		fallback:      fallback,
+		statusMapping: domain.StatusMapping{},
+	}
+
+	for _, title := range []string{"first", "second"} {
+		if err := cr.AddResult(domain.NewTestResult(title)); err != nil {
+			t.Fatalf("AddResult(%s): %v", title, err)
+		}
+	}
+
+	if err := cr.CompleteTestRun(context.Background()); err != nil {
+		t.Fatalf("CompleteTestRun should succeed through the fallback: %v", err)
+	}
+
+	if len(fallback.results) != 2 {
+		t.Fatalf("fallback got %d results, want 2", len(fallback.results))
+	}
+	if fallback.results[0].Title != "first" || fallback.results[1].Title != "second" {
+		t.Errorf("fallback results = %q, %q; want first, second", fallback.results[0].Title, fallback.results[1].Title)
+	}
+	if got := len(cr.GetResults()); got != 2 {
+		t.Errorf("GetResults() returned %d results, want 2", got)
+	}
+}

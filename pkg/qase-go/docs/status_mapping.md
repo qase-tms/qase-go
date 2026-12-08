@@ -11,10 +11,13 @@ Status mapping is applied **centrally** in the main reporter class before any st
 The following statuses are available for mapping:
 
 - `passed` - Test passed successfully
-- `failed` - Test failed due to assertion error  
-- `skipped` - Test was skipped
+- `failed` - Test failed: `t.Error`, `t.Fatal` or a failed assertion
+- `skipped` - Test called `t.Skip`
 - `blocked` - Test was blocked
-- `invalid` - Test failed due to non-assertion error (network issues, syntax errors)
+- `invalid` - Test body panicked
+- `in_progress` - Test is in progress
+
+The Go reporter itself produces `passed`, `failed`, `skipped` and `invalid`.
 
 ## Configuration
 
@@ -161,7 +164,7 @@ err := domain.ValidateMapping(validMapping)
 invalidMapping := map[string]string{
     "unknown": "failed",
 }
-err := domain.ValidateMapping(invalidMapping)
+err = domain.ValidateMapping(invalidMapping)
 // err will contain validation error
 ```
 
@@ -179,9 +182,8 @@ err := domain.ValidateMapping(invalidMapping)
 
 If an invalid status mapping is configured:
 
-1. **JSON Configuration**: The configuration validation will fail with a descriptive error message
-2. **Environment Variable**: Invalid mappings are ignored with a warning
-3. **Programmatic Usage**: Functions return errors for invalid configurations
+1. **JSON configuration and environment variable**: each invalid entry is ignored with a warning, and the valid entries still apply. A pair in `QASE_STATUS_MAPPING` without `=` is ignored without a warning
+2. **Programmatic usage**: `domain.NewStatusMapping` and `domain.ValidateMapping` return an error for an invalid mapping
 
 ## Debugging
 

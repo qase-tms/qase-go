@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 
 	"github.com/qase-tms/qase-go/pkg/qase-go/domain"
@@ -54,6 +55,15 @@ func NewV2Client(config ClientConfig) (*V2Client, error) {
 	}
 
 	client := api_v2_client.NewAPIClient(cfg)
+	// Older generated clients use the shared http.DefaultClient, which must not be
+	// changed for the whole process; newer ones build their own copy with a
+	// redirect policy that is kept, so only retries and a timeout are added.
+	if cfg.HTTPClient == http.DefaultClient {
+		cfg.HTTPClient = newHTTPClient()
+	} else {
+		cfg.HTTPClient.Transport = newRetryTransport(cfg.HTTPClient.Transport)
+		cfg.HTTPClient.Timeout = httpTimeout
+	}
 
 	return &V2Client{
 		client:    client,

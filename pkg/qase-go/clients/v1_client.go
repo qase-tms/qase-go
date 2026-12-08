@@ -30,6 +30,9 @@ func NewV1Client(config ClientConfig) (*V1Client, error) {
 		}
 	}
 
+	// The generated v1 client would otherwise share http.DefaultClient: no retries, no timeout.
+	cfg.HTTPClient = newHTTPClient()
+
 	client := api_v1_client.NewAPIClient(cfg)
 
 	return &V1Client{

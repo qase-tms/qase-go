@@ -28,7 +28,10 @@ type CoreReporter struct {
 	fallback      Reporter
 	statusMapping domain.StatusMapping
 	hostData      *clients.HostData
-	mutex         sync.RWMutex
+	// results keeps everything handed to the main reporter so the fallback
+	// can still write them if the upload fails at the end of the run.
+	results []*domain.TestResult
+	mutex   sync.RWMutex
 }
 
 // NewCoreReporter creates a new core reporter with the given configuration
@@ -81,10 +84,17 @@ func (cr *CoreReporter) initializeStatusMapping() error {
 		return nil
 	}
 
-	// Create status mapping from configuration
-	mapping, err := domain.NewStatusMapping(statusMappingConfig)
-	if err != nil {
-		return fmt.Errorf("invalid status mapping configuration: %w", err)
+	// Invalid entries are dropped with a warning: one typo must not disable reporting.
+	mapping := make(domain.StatusMapping)
+	for from, to := range statusMappingConfig {
+		entry, err := domain.NewStatusMapping(map[string]string{from: to})
+		if err != nil {
+			logging.Warn("Warning: ignoring status mapping %s=%s: %v", from, to, err)
+			continue
+		}
+		for k, v := range entry {
+			mapping[k] = v
+		}
 	}
 
 	cr.statusMapping = mapping
@@ -216,6 +226,8 @@ func (cr *CoreReporter) AddResult(result *domain.TestResult) error {
 		}
 	}
 
+	cr.results = append(cr.results, result)
+
 	// Add to main reporter
 	if err := cr.reporter.AddResult(result); err != nil {
 		logging.Warn("Warning: Failed to add result: %v", err)
@@ -250,6 +262,11 @@ func (cr *CoreReporter) CompleteTestRun(ctx context.Context) error {
 		// Try fallback if available
 		if cr.fallback != nil {
 			logging.Debug("Trying fallback reporter")
+			for _, result := range cr.results {
+				if addErr := cr.fallback.AddResult(result); addErr != nil {
+					logging.Warn("Warning: Failed to add result to fallback: %v", addErr)
+				}
+			}
 			if fallbackErr := cr.fallback.CompleteTestRun(ctx); fallbackErr != nil {
 				return fmt.Errorf("both main reporter and fallback failed: %w, fallback: %v", err, fallbackErr)
 			}
@@ -268,10 +285,9 @@ func (cr *CoreReporter) GetResults() []*domain.TestResult {
 	cr.mutex.RLock()
 	defer cr.mutex.RUnlock()
 
-	// Note: This is a placeholder. In a real implementation,
-	// the reporter interface would need a GetResults method
-	// For now, we return an empty slice since we don't store results
-	return []*domain.TestResult{}
+	results := make([]*domain.TestResult, len(cr.results))
+	copy(results, cr.results)
+	return results
 }
 
 // GetConfig returns the current configuration

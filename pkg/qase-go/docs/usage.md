@@ -41,8 +41,6 @@ Create a `qase.config.json` file in your project root:
   "mode": "testops",
   "fallback": "report",
   "debug": false,
-  "environment": "staging",
-  "captureLogs": true,
   "logging": {
     "console": true,
     "file": true
@@ -56,14 +54,12 @@ Create a `qase.config.json` file in your project root:
     "run": {
       "id": 123
     },
-    "defect": false,
     "batch": {
       "size": 100
     },
-    "statusFilter": ["passed", "skipped"]
+    "statusFilter": ["skipped"]
   },
   "report": {
-    "driver": "local",
     "connection": {
       "local": {
         "path": "./build/qase-report",
@@ -81,16 +77,16 @@ If your workspace is on the EU cluster (you open Qase at `app-eu.qase.io`), set 
 - `mode`: "testops", "report", or "off"
 - `fallback`: Fallback mode if main mode fails
 - `debug`: Enable debug logging
-- `environment`: Environment name
-- `captureLogs`: Capture test logs
 - `logging.console`: Enable console logging (default: true)
-- `logging.file`: Enable file logging (default: true)
+- `logging.file`: Enable file logging (default: true). Setting both `console` and `file` to `false` keeps both enabled
 - `testops.api.host`: API host (default: "qase.io"). Use "eu.qase.io" for the EU cluster or your enterprise host, e.g. "example.qase.io" — requests then go to `https://api-<host>/v1` and `/v2`
 - `testops.run.id`: **Required** - specific test run ID (must be created beforehand)
-- `testops.defect`: Auto-create defects for failed tests
 - `testops.batch.size`: Batch size for result uploads (default: 100, maximum: 200 — larger values are clamped to 200, because the API rejects bigger requests)
 - `testops.statusFilter`: Array of test result statuses to exclude from TestOps reporting
-- `report.connection.local.format`: "json" or "xml"
+- `report.connection.local.path`: Directory for the local report (default: "./build/qase-report")
+- `report.connection.local.format`: "json", the only format written
+
+`environment`, `captureLogs`, `testops.defect` and `report.driver` are accepted for compatibility with the other Qase reporters, but the Go reporter does not use them yet.
 
 **Note**: For TestOps mode, you must create a test run first and specify its ID in the configuration. See [Test Run Management](#test-run-management) section below.
 
@@ -101,8 +97,6 @@ If your workspace is on the EU cluster (you open Qase at `app-eu.qase.io`), set 
 export QASE_MODE=testops
 export QASE_FALLBACK=report
 export QASE_DEBUG=false
-export QASE_ENVIRONMENT=staging
-export QASE_CAPTURE_LOGS=true
 
 # Logging Configuration
 export QASE_LOGGING_CONSOLE=true
@@ -113,21 +107,22 @@ export QASE_TESTOPS_API_TOKEN=your-api-token
 export QASE_TESTOPS_PROJECT=your-project-code
 export QASE_TESTOPS_RUN_ID=123
 export QASE_TESTOPS_API_HOST=qase.io  # eu.qase.io for the EU cluster
-export QASE_TESTOPS_DEFECT=false
 export QASE_TESTOPS_BATCH_SIZE=100
-export QASE_TESTOPS_STATUS_FILTER=passed,skipped
+export QASE_TESTOPS_STATUS_FILTER=skipped
 
 # Report Configuration
-export QASE_REPORT_DRIVER=local
 export QASE_REPORT_CONNECTION_PATH=./build/qase-report
 export QASE_REPORT_CONNECTION_FORMAT=json
 ```
 
 ### Programmatic Configuration
 
+The reporter is created from `qase.config.json` and environment variables when the `qase` package is loaded. `InitializeGlobalWithConfig` replaces it with one built from your config. It doesn't validate the config, so call `Validate` first:
+
 ```go
 import "github.com/qase-tms/qase-go/pkg/qase-go/config"
 
+runID := int64(123)
 cfg := &config.Config{
     Mode:     "testops",
     Fallback: "report",
@@ -143,11 +138,10 @@ cfg := &config.Config{
         },
         Project: "your-project-code",
         Run: config.RunConfig{
-            ID: &runID, // Optional
+            ID: &runID, // Required in testops mode
         },
     },
     Report: config.ReportConfig{
-        Driver: "local",
         Connection: config.ConnectionConfig{
             Local: config.LocalConfig{
                 Path:   "./reports",
@@ -157,9 +151,10 @@ cfg := &config.Config{
     },
 }
 
-// Initialize with custom config
-err := qase.InitializeGlobalWithConfig(cfg)
-if err != nil {
+if err := cfg.Validate(); err != nil {
+    log.Fatal(err)
+}
+if err := qase.InitializeGlobalWithConfig(cfg); err != nil {
     log.Fatal(err)
 }
 ```
@@ -168,7 +163,7 @@ if err != nil {
 
 ### Package Setup
 
-First, add `TestMain` to each package to initialize the reporter:
+Add `TestMain` to each package. Results are collected while the tests run and sent from `TestMain` after they finish; without it, nothing is sent and the reporter logs a warning:
 
 ```go
 // TestMain ensures that results are sent for this package
@@ -232,6 +227,9 @@ The `TestMetadata` struct provides comprehensive test information:
 
 ```go
 type TestMetadata struct {
+    // Test case IDs in Qase to link the result to
+    QaseIDs []int64
+
     // Core test information
     Title       string // Test title
     Description string // Test description
@@ -253,9 +251,37 @@ type TestMetadata struct {
     Tags []string // Tags to assign to the test case
 
     // Test control
-    Ignore bool // Skip this test
+    Ignore bool // Skip the Go test: the body does not run and nothing is reported, even in off mode
 }
 ```
+
+### Linking to Test Cases
+
+`QaseIDs` links the result to existing test cases. Without it, the result is linked by its suite path and title. If `Suite` is empty, the suite path is built from the test file's directory relative to `go.mod` and the file name without `_test.go`.
+
+```go
+qase.Test(t, qase.TestMetadata{
+    Title:   "Login with valid credentials",
+    QaseIDs: []int64{42},
+}, func() {
+    // Test logic
+})
+```
+
+### Test Outcomes
+
+| What happens in the test | Status in Qase | `go test` |
+|---|---|---|
+| The test body returns normally | `passed` | PASS |
+| `t.Error`, `t.Fatal` or a failed assertion | `failed` | FAIL |
+| `t.Skip` | `skipped` | SKIP |
+| The test body panics | `invalid`, with the panic and its stacktrace | FAIL; the remaining tests still run |
+
+For a failed test, Qase receives the status and a stacktrace, but not the text of the failed assertion yet.
+
+A step gets its own status: `failed` when it fails or panics, `skipped` when it calls `t.Skip`, otherwise `passed`. A non-fatal `t.Error` inside a step that runs after an earlier failure can't be told apart from that failure, so such a step is reported as `passed`.
+
+The reporter keeps one current test per package. Tests wrapped in `qase.Test` must not call `t.Parallel()`, and `qase.Test` calls must not be nested.
 
 ## Step Metadata
 
@@ -329,7 +355,7 @@ qase.Test(t, qase.TestMetadata{
 })
 ```
 
-Duplicate tags are automatically removed when sending results to the API.
+Duplicate values in `Tags` are removed when results are sent. If both `Tags` and `Fields["tags"]` are set, `Tags` is used.
 
 ### Examples
 
@@ -357,11 +383,15 @@ qase.Test(t, qase.TestMetadata{
         "test_type": "integration",
     },
     GroupParameters: map[string]string{
-        "group": "auth_tests",
+        "login":    "admin",
+        "password": "secret",
     },
 }, func() {
     // Test logic
 })
+
+// Group parameters are sent together with Parameters; their names are also
+// sent as one group, so Qase treats login and password as one combination.
 
 // Nested suites
 qase.Test(t, qase.TestMetadata{
@@ -374,7 +404,7 @@ qase.Test(t, qase.TestMetadata{
 
 ## Assertions
 
-The SDK provides a comprehensive assertion library with detailed error capture.
+The `qase` package re-exports the most used assertions from [testify/assert](https://pkg.go.dev/github.com/stretchr/testify/assert). They behave exactly like testify: a failed assertion marks the test as failed.
 
 ### Basic Assertions
 
@@ -437,36 +467,11 @@ qase.NotSubset(t, list, subset, "message")
 qase.ElementsMatch(t, listA, listB, "message")
 ```
 
-### Enhanced Error Details
-
-All assertions automatically capture detailed error information:
-
-```go
-func TestErrorDetails(t *testing.T) {
-    qase.Test(t, qase.TestMetadata{
-        Title: "Error Details Test",
-    }, func() {
-        userID := "12345"
-        expectedUserID := "67890"
-        
-        // When this assertion fails, detailed error information is captured
-        qase.Equal(t, expectedUserID, userID, "User ID should match")
-        
-        // The resulting TestResult will contain:
-        // - ErrorDetails.ErrorType = "Not equal"
-        // - ErrorDetails.Expected = "67890"
-        // - ErrorDetails.Actual = "12345"
-        // - ErrorDetails.File = "/path/to/test.go"
-        // - ErrorDetails.Line = line number
-    })
-}
-```
-
 ## Advanced Features
 
 ### Add Messages
 
-Use `qase.AddMessage` to add informational messages to test steps:
+Use `qase.AddMessage` to add informational messages to the test result. Messages added inside a step also go to the test result, not to the step:
 
 ```go
 qase.Step(t, qase.StepMetadata{
@@ -585,7 +590,7 @@ func TestMain(m *testing.M) {
 }
 ```
 
-**Important**: Add this function **once per package** to initialize the reporter and ensure test results are properly sent to Qase TestOps or saved to local files.
+**Important**: Add this function **once per package**. It sends the package's results to Qase TestOps or saves them to local files after the tests finish.
 
 ### Test Run Management
 
@@ -615,7 +620,7 @@ curl --request POST \
 **qasectl CLI:**
 
 ```bash
-qasectl run create --project DEMO --title "My test run"
+qasectl testops run create --project DEMO --token <token> --title "My test run"
 ```
 
 #### Completing Test Runs
@@ -634,7 +639,7 @@ curl --request POST \
 **qasectl CLI:**
 
 ```bash
-qasectl run complete --project DEMO --id 1
+qasectl testops run complete --project DEMO --token <token> --id 1
 ```
 
 **GitHub Actions:**
@@ -660,7 +665,7 @@ func TestWithAttachments(t *testing.T) {
         qase.AddAttachments("../go.mod")
         
         // Add content attachment
-        qase.AttachContent("log.txt", "My logs", "plain/text")
+        qase.AttachContent("log.txt", "My logs", "text/plain")
         
         qase.True(t, true)
     })
@@ -789,6 +794,8 @@ cfg := &config.Config{
 }
 ```
 
+If the upload to TestOps fails, every collected result is written to the local report instead.
+
 ### 8. Configure Logging
 
 The SDK provides flexible logging configuration to control where logs are output:
@@ -821,4 +828,5 @@ export QASE_DEBUG=true
 - **Debug mode**: All logs including debug information
 - **File only**: Logs written to file, no console output
 - **Console only**: Logs written to console, no file output
-- **Disabled**: No logging output
+
+Logging can't be turned off completely: when both `console` and `file` are `false`, both stay enabled. The API token is never written to the log.

@@ -1,14 +1,17 @@
 package qase
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -25,15 +28,15 @@ var (
 	currentTestMutex  sync.RWMutex
 	currentStepStack  []*domain.TestStep
 	stepStackMutex    sync.RWMutex
+	testMainRunning   int32
+	testMainCheck     sync.Once
 )
 
 func init() {
 	once.Do(func() {
 		// Load configuration from root directory
-		cfg, err := config.LoadWithParentSearch()
-		if err != nil {
-			// Fallback to unsafe loading if validation fails
-			logging.Warn("Warning: Configuration validation failed, using unsafe loading: %v", err)
+		cfg, loadErr := config.LoadWithParentSearch()
+		if loadErr != nil {
 			cfg = config.LoadUnsafeWithParentSearch()
 		}
 
@@ -51,8 +54,17 @@ func init() {
 			logging.Debug("Logging system initialized successfully")
 		}
 
-		// Log configuration as JSON
-		cfgJSON, err := json.MarshalIndent(cfg, "", "  ")
+		// Logged only now: before InitFromConfig the logger drops messages.
+		if loadErr != nil {
+			logging.Warn("Warning: Configuration validation failed, using unsafe loading: %v", loadErr)
+		}
+
+		if cfg.Mode == config.MODE_OFF {
+			logging.Debug("Qase reporting is disabled (mode: off)")
+			return
+		}
+
+		cfgJSON, err := json.MarshalIndent(redactedConfig(cfg), "", "  ")
 		if err != nil {
 			logging.Error("Failed to marshal config to JSON: %v", err)
 		} else {
@@ -70,6 +82,15 @@ func init() {
 	})
 }
 
+// redactedConfig returns a copy of cfg that is safe to write to console and log files.
+func redactedConfig(cfg *config.Config) config.Config {
+	c := *cfg
+	if c.TestOps.API.Token != "" {
+		c.TestOps.API.Token = "***"
+	}
+	return c
+}
+
 // Test is the main test function
 func Test(t *testing.T, meta TestMetadata, fn func()) {
 	// Skip test if ignore is set
@@ -85,74 +106,13 @@ func Test(t *testing.T, meta TestMetadata, fn func()) {
 		return
 	}
 
-	// Use Title as title, fallback to test name if Title is empty
-	title := meta.Title
-	if title == "" {
-		title = t.Name() // Use test name as fallback
-	}
-
-	// Create test result
-	result := domain.NewTestResult(title)
-	result.Execution.Status = domain.StatusPassed
-
-	// Set test start time
-	startTime := time.Now().UnixMilli()
-	result.Execution.StartTime = &startTime
-
-	// Apply metadata from TestMetadata to TestResult
-	applyTestMetadata(result, meta)
-
-	// Set current test result for step collection
-	setCurrentTestResult(result)
+	result := startTestResult(t, meta)
 	defer func() {
 		clearCurrentTestResult()
 		clearStepStack()
 	}()
+	defer finishTestResult(t, result)
 
-	defer func() {
-		// Set test end time and duration
-		endTime := time.Now().UnixMilli()
-		result.Execution.EndTime = &endTime
-		if result.Execution.StartTime != nil {
-			duration := endTime - *result.Execution.StartTime
-			result.Execution.Duration = &duration
-		}
-
-		if r := recover(); r != nil {
-			// Panic occurred - set status to invalid and capture stacktrace
-			result.Execution.Status = domain.StatusInvalid
-			msg := fmt.Sprintf("panic: %v", r)
-			result.AddSystemMessage(msg)
-
-			// Capture stacktrace for panic
-			buf := make([]byte, 4096)
-			n := runtime.Stack(buf, false)
-			stacktrace := string(buf[:n])
-			result.Execution.Stacktrace = &stacktrace
-
-		} else if t.Failed() {
-			// Test failed due to assertion failure
-			result.Execution.Status = domain.StatusFailed
-			msg := "Test failed due to assertion failure"
-			result.AddSystemMessage(msg)
-
-			// Capture stacktrace for failed test
-			buf := make([]byte, 4096)
-			n := runtime.Stack(buf, false)
-			stacktrace := string(buf[:n])
-			result.Execution.Stacktrace = &stacktrace
-
-		} else {
-			result.Execution.Status = domain.StatusPassed
-		}
-
-		// Add result to reporter
-		if err := reporter.AddResult(result); err != nil {
-			t.Logf("Failed to add result to reporter: %v", err)
-		}
-	}()
-
-	// Run the test function
 	fn()
 }
 
@@ -172,79 +132,116 @@ func TestWithSteps(t *testing.T, meta TestMetadata, fn func(*TestStepBuilder)) {
 		return
 	}
 
-	// Use Title as title, fallback to test name if Title is empty
-	title := meta.Title
-	if title == "" {
-		title = t.Name() // Use test name as fallback
-	}
-
-	// Create test result
-	result := domain.NewTestResult(title)
-	result.Execution.Status = domain.StatusPassed
-
-	// Set test start time
-	startTime := time.Now().UnixMilli()
-	result.Execution.StartTime = &startTime
-
-	// Apply metadata from TestMetadata to TestResult
-	applyTestMetadata(result, meta)
-
-	// Set current test result for step collection
-	setCurrentTestResult(result)
+	result := startTestResult(t, meta)
 	defer func() {
 		clearCurrentTestResult()
 		clearStepStack()
 	}()
+	defer finishTestResult(t, result)
 
-	// Create step builder
-	builder := &TestStepBuilder{
-		result: result,
+	fn(&TestStepBuilder{result: result})
+}
+
+// startTestResult creates the result for a running test and makes it current.
+func startTestResult(t *testing.T, meta TestMetadata) *domain.TestResult {
+	warnIfTestMainMissing()
+
+	title := meta.Title
+	if title == "" {
+		title = t.Name()
 	}
 
-	defer func() {
-		// Set test end time and duration
-		endTime := time.Now().UnixMilli()
-		result.Execution.EndTime = &endTime
-		if result.Execution.StartTime != nil {
-			duration := endTime - *result.Execution.StartTime
-			result.Execution.Duration = &duration
+	result := domain.NewTestResult(title)
+	result.Execution.Status = domain.StatusPassed
+
+	startTime := time.Now().UnixMilli()
+	result.Execution.StartTime = &startTime
+
+	applyTestMetadata(result, meta)
+	setCurrentTestResult(result)
+	return result
+}
+
+// finishTestResult records the outcome of the test body. It must be deferred
+// directly so that recover() sees a panic from the test body.
+func finishTestResult(t *testing.T, result *domain.TestResult) {
+	endTime := time.Now().UnixMilli()
+	result.Execution.EndTime = &endTime
+	if result.Execution.StartTime != nil {
+		duration := endTime - *result.Execution.StartTime
+		result.Execution.Duration = &duration
+	}
+
+	if r := recover(); r != nil {
+		value, stacktrace := panicDetails(r)
+		result.Execution.Status = domain.StatusInvalid
+		result.AddSystemMessage(fmt.Sprintf("panic: %v", value))
+		result.Execution.Stacktrace = &stacktrace
+		// The panic is not re-raised: that would abort the test binary before
+		// TestMain sends the results. Failing the test keeps go test honest.
+		t.Errorf("panic: %v\n%s", value, stacktrace)
+	} else if t.Failed() {
+		result.Execution.Status = domain.StatusFailed
+		result.AddSystemMessage("Test failed due to assertion failure")
+		stacktrace := string(debug.Stack())
+		result.Execution.Stacktrace = &stacktrace
+	} else if t.Skipped() {
+		result.Execution.Status = domain.StatusSkipped
+	} else {
+		result.Execution.Status = domain.StatusPassed
+	}
+
+	if err := reporter.AddResult(result); err != nil {
+		t.Logf("Failed to add result to reporter: %v", err)
+	}
+}
+
+// stepPanic carries a panic out of a step together with the stack of the
+// original panic site, which is lost once the step re-panics.
+type stepPanic struct {
+	value interface{}
+	stack string
+}
+
+func (p *stepPanic) String() string {
+	return fmt.Sprintf("%v\n%s", p.value, p.stack)
+}
+
+func panicDetails(r interface{}) (interface{}, string) {
+	if sp, ok := r.(*stepPanic); ok {
+		return sp.value, sp.stack
+	}
+	return r, string(debug.Stack())
+}
+
+// warnIfTestMainMissing warns once when the test binary has no TestMain:
+// results are only sent from TestMain, so they would be lost silently.
+func warnIfTestMainMissing() {
+	testMainCheck.Do(func() {
+		if atomic.LoadInt32(&testMainRunning) == 1 || hasTestMainFrame() {
+			return
 		}
-		if r := recover(); r != nil {
-			// Panic occurred - set status to invalid and capture stacktrace
-			result.Execution.Status = domain.StatusInvalid
-			msg := fmt.Sprintf("panic: %v", r)
-			result.AddSystemMessage(msg)
+		logging.Warn("No TestMain found in this test package: Qase results will not be sent. " +
+			"Add func TestMain(m *testing.M) { qase.TestMainForPackage(m) }, " +
+			"or call qase.CompleteTestRun() after m.Run() in your own TestMain.")
+	})
+}
 
-			// Capture stacktrace for panic
-			buf := make([]byte, 4096)
-			n := runtime.Stack(buf, false)
-			stacktrace := string(buf[:n])
-			result.Execution.Stacktrace = &stacktrace
-
-		} else if t.Failed() {
-			// Test failed due to assertion failure
-			result.Execution.Status = domain.StatusFailed
-			msg := "Test failed due to assertion failure"
-			result.AddSystemMessage(msg)
-
-			// Capture stacktrace for failed test
-			buf := make([]byte, 4096)
-			n := runtime.Stack(buf, false)
-			stacktrace := string(buf[:n])
-			result.Execution.Stacktrace = &stacktrace
-
-		} else {
-			result.Execution.Status = domain.StatusPassed
+// hasTestMainFrame reports whether any goroutine is running a TestMain function.
+// While tests run, the main goroutine is inside TestMain if the package has one.
+func hasTestMainFrame() bool {
+	buf := make([]byte, 64<<10)
+	for {
+		n := runtime.Stack(buf, true)
+		if n < len(buf) {
+			return bytes.Contains(buf[:n], []byte(".TestMain("))
 		}
-
-		// Add result to reporter
-		if err := reporter.AddResult(result); err != nil {
-			t.Logf("Failed to add result to reporter: %v", err)
+		if len(buf) >= 16<<20 {
+			// Cannot tell; stay silent rather than warn wrongly.
+			return true
 		}
-	}()
-
-	// Run the test function
-	fn(builder)
+		buf = make([]byte, 2*len(buf))
+	}
 }
 
 // TestStepBuilder helps build test steps
@@ -254,6 +251,9 @@ type TestStepBuilder struct {
 
 // AddStep adds a step to the test result
 func (b *TestStepBuilder) AddStep(action string, status domain.StepStatus) {
+	if b.result == nil {
+		return
+	}
 	step := domain.NewTestStep(action)
 	step.Execution.Status = status
 	b.result.AddStep(*step)
@@ -261,6 +261,9 @@ func (b *TestStepBuilder) AddStep(action string, status domain.StepStatus) {
 
 // AddStepWithData adds a step with additional data to the test result
 func (b *TestStepBuilder) AddStepWithData(action string, status domain.StepStatus, data map[string]interface{}) {
+	if b.result == nil {
+		return
+	}
 	step := domain.NewTestStep(action)
 	step.Execution.Status = status
 	// Convert map to StepTextData if needed
@@ -321,9 +324,12 @@ func Step(t *testing.T, meta StepMetadata, fn func()) {
 	// Push step to stack for nested step support
 	pushCurrentStep(step)
 
-	// Execute the step function
+	failedBefore := t.Failed()
+	completed := false
+
 	defer func() {
-		// Pop step from stack
+		r := recover()
+
 		poppedStep := popCurrentStep()
 		if poppedStep != step {
 			logging.Warn("Step stack mismatch: expected %p, got %p", step, poppedStep)
@@ -334,32 +340,47 @@ func Step(t *testing.T, meta StepMetadata, fn func()) {
 		duration := endTime - startTime
 		step.Execution.Duration = &duration
 
-		// Determine step status based on test failure
-		if t.Failed() {
+		var sp *stepPanic
+		switch {
+		case r != nil:
+			var ok bool
+			if sp, ok = r.(*stepPanic); !ok {
+				sp = &stepPanic{value: r, stack: string(debug.Stack())}
+			}
 			step.Execution.Status = domain.StepStatusFailed
-		} else {
+			step.Execution.Stacktrace = &sp.stack
+		case !completed:
+			// runtime.Goexit inside the step: t.FailNow or t.SkipNow.
+			if t.Failed() {
+				step.Execution.Status = domain.StepStatusFailed
+			} else {
+				step.Execution.Status = domain.StepStatusSkipped
+			}
+		case t.Failed() && !failedBefore:
+			step.Execution.Status = domain.StepStatusFailed
+		default:
 			step.Execution.Status = domain.StepStatusPassed
 		}
 
-		// Add step to parent or test result
 		parentStep := getCurrentStep()
 		if parentStep != nil {
-			// Add to parent step
 			parentStep.AddStep(*step)
 		} else {
-			// Add to test result
 			currentResult.AddStep(*step)
+		}
+
+		if sp != nil {
+			panic(sp)
 		}
 	}()
 
-	// Log step execution
 	logging.Debug("Executing step: %s", meta.Name)
 	if meta.ExpectedResult != "" {
 		logging.Debug("Step expected result: %s", meta.ExpectedResult)
 	}
 
-	// Execute the step function
 	fn()
+	completed = true
 }
 
 // AddAttachments adds file attachments to the current test result
@@ -526,6 +547,7 @@ func ResetGlobal() {
 
 // TestMain is a function that should be called in test main to properly complete the test run
 func TestMain(m *testing.M) {
+	atomic.StoreInt32(&testMainRunning, 1)
 	// Run the tests
 	code := m.Run()
 
@@ -541,6 +563,7 @@ func TestMain(m *testing.M) {
 // TestMainForPackage is a function that should be called in each package's test main
 // This ensures that results are sent for each package individually
 func TestMainForPackage(m *testing.M) {
+	atomic.StoreInt32(&testMainRunning, 1)
 	// Run the tests
 	code := m.Run()
 

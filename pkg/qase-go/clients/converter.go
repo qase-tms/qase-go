@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -175,12 +176,10 @@ func (c *V2Converter) ConvertTestResult(result *domain.TestResult) (*api_v2_clie
 		}
 	}
 
-	// Convert params
-	if len(result.Params) > 0 {
-		c.setParams(apiResult, result.Params)
+	// Group parameter values travel in params; param_groups only names them.
+	if len(result.Params) > 0 || len(result.GroupParams) > 0 {
+		c.setParams(apiResult, mergeParams(result.Params, result.GroupParams))
 	}
-
-	// Convert group params (flatten to param_groups format)
 	if len(result.GroupParams) > 0 {
 		c.setParamGroups(apiResult, result.GroupParams)
 	}
@@ -711,13 +710,30 @@ func (c *V2Converter) setParams(apiResult *api_v2_client.ResultCreate, params ma
 	apiResult.SetParams(apiParams)
 }
 
-// setParamGroups converts domain group params to API format (flattened)
+// setParamGroups sends the group parameter names as one group.
 func (c *V2Converter) setParamGroups(apiResult *api_v2_client.ResultCreate, groupParams map[string]string) {
-	var paramGroups [][]string
+	apiResult.SetParamGroups([][]string{paramGroupKeys(groupParams)})
+}
+
+// paramGroupKeys returns the group parameter names in a stable order.
+func paramGroupKeys(groupParams map[string]string) []string {
+	keys := make([]string, 0, len(groupParams))
 	for key := range groupParams {
-		paramGroups = append(paramGroups, []string{key})
+		keys = append(keys, key)
 	}
-	apiResult.SetParamGroups(paramGroups)
+	sort.Strings(keys)
+	return keys
+}
+
+func mergeParams(params, groupParams map[string]string) map[string]string {
+	merged := make(map[string]string, len(params)+len(groupParams))
+	for k, v := range params {
+		merged[k] = v
+	}
+	for k, v := range groupParams {
+		merged[k] = v
+	}
+	return merged
 }
 
 // setTags converts domain tags to API format (comma-separated string in fields)
