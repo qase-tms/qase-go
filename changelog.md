@@ -1,3 +1,20 @@
+# qase-go@1.3.0
+
+## What's new
+
+The reporter creates a test run when no run ID is configured, as the other Qase reporters do:
+
+- Without `testops.run.id` / `QASE_TESTOPS_RUN_ID`, the reporter creates a run, sends the results to it and completes it. Previously `testops` mode refused to start without a run ID
+- All packages of one `go test ./...` invocation report to the same run. It is completed when the last package with `qase.TestMainForPackage` finishes
+- New options: `testops.run.title` / `QASE_TESTOPS_RUN_TITLE` (default `Automated run <date and time>`), `testops.run.description` / `QASE_TESTOPS_RUN_DESCRIPTION` and `testops.run.complete` / `QASE_TESTOPS_RUN_COMPLETE`
+- A run given by ID is still not completed, unless `testops.run.complete` is `true`
+- `config.Validate` no longer requires a run ID in `testops` mode; it rejects a run ID that is zero or negative
+- `testops` mode without an API token or project code now fails when the reporter starts, so `fallback` takes over at once instead of after the upload fails
+
+## What's fixed
+
+- A result sent in the same second as its test started is no longer rejected with HTTP 422. The reporter used to move the start time of such a result one second back, which could put it before the start of a run created just before the tests
+
 # qase-go@1.2.3
 
 ## What's fixed

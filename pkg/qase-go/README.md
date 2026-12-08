@@ -76,7 +76,7 @@ Create a `qase.config.json` file in your project root:
     },
     "project": "your-project-code",
     "run": {
-      "id": 123
+      "title": "Nightly regression"
     },
     "statusFilter": ["skipped"]
   },
@@ -113,7 +113,6 @@ export QASE_MODE=testops
 export QASE_TESTOPS_API_TOKEN=your-api-token
 export QASE_TESTOPS_API_HOST=qase.io  # eu.qase.io for the EU cluster
 export QASE_TESTOPS_PROJECT=your-project-code
-export QASE_TESTOPS_RUN_ID=123
 ```
 
 ### Linking Results to Test Cases
@@ -149,13 +148,19 @@ The reporter keeps one current test per package, so tests wrapped in `qase.Test`
 
 **Note**: Make sure you have added `TestMain` to each package before running tests.
 
-**Important**: The reporter does not create or complete test runs automatically. You must specify an existing test run ID in your configuration.
+#### Test Runs
+
+Without a run ID, the reporter creates a test run, sends the results to it and completes it (Go reporter 1.3.0 or later). Set the title with `testops.run.title` or `QASE_TESTOPS_RUN_TITLE`; the default is `Automated run <date and time>`.
+
+`go test ./...` starts a separate test binary for each package. All packages of one `go test` invocation report to the same run, and the run is completed when the last package with `qase.TestMainForPackage` finishes. If packages run one after another, the run can be completed before a later package sends its results; Qase still adds those results to the run. Test binaries started outside `go test` (for example, built with `go test -c`) each create their own run.
+
+To report to an existing run, set its ID with `testops.run.id` or `QASE_TESTOPS_RUN_ID`. The reporter does not complete a run given by ID unless `testops.run.complete` is `true`, because other jobs may still report to it. Set `testops.run.complete` to `false` to leave a created run open.
+
+#### Using an Existing Test Run
 
 On the EU cluster, use `https://api-eu.qase.io` in place of `https://api.qase.io` in the cURL examples below, and add `--api-host api-eu.qase.io` to the qasectl commands.
 
-#### Creating Test Runs
-
-You can create test runs using:
+You can create a test run using:
 
 **cURL:**
 
@@ -178,9 +183,7 @@ curl --request POST \
 qasectl testops run create --project PROJ --token <token> --title "Test Run 1"
 ```
 
-#### Completing Test Runs
-
-You can complete test runs using:
+Pass its ID as `QASE_TESTOPS_RUN_ID`. When all jobs have reported, complete the run using:
 
 **cURL:**
 
@@ -228,7 +231,10 @@ go test -v ./...
 | `QASE_CAPTURE_LOGS` | Capture test logs. Not used by the Go reporter yet | `false` |
 | `QASE_TESTOPS_API_TOKEN` | Qase API token | - |
 | `QASE_TESTOPS_PROJECT` | Project code | - |
-| `QASE_TESTOPS_RUN_ID` | ID of an existing test run. Required in `testops` mode | - |
+| `QASE_TESTOPS_RUN_ID` | ID of an existing test run. Without it, the reporter creates a run | - |
+| `QASE_TESTOPS_RUN_TITLE` | Title of a run the reporter creates | `Automated run <date and time>` |
+| `QASE_TESTOPS_RUN_DESCRIPTION` | Description of a run the reporter creates | - |
+| `QASE_TESTOPS_RUN_COMPLETE` | Complete the run after the results are sent | `true` for a created run, `false` for a run given by ID |
 | `QASE_TESTOPS_API_HOST` | API host: `qase.io`, `eu.qase.io` for the EU cluster, or an enterprise host such as `example.qase.io` | `qase.io` |
 | `QASE_TESTOPS_DEFECT` | Auto-create defects for failed tests. Not used by the Go reporter yet | `false` |
 | `QASE_TESTOPS_BATCH_SIZE` | Batch size for result uploads (max `200`, larger values are clamped) | `100` |

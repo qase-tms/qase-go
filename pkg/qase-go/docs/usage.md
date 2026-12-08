@@ -52,7 +52,8 @@ Create a `qase.config.json` file in your project root:
     },
     "project": "your-project-code",
     "run": {
-      "id": 123
+      "title": "Nightly regression",
+      "description": "Started from CI"
     },
     "batch": {
       "size": 100
@@ -80,7 +81,10 @@ If your workspace is on the EU cluster (you open Qase at `app-eu.qase.io`), set 
 - `logging.console`: Enable console logging (default: true)
 - `logging.file`: Enable file logging (default: true). Setting both `console` and `file` to `false` keeps both enabled
 - `testops.api.host`: API host (default: "qase.io"). Use "eu.qase.io" for the EU cluster or your enterprise host, e.g. "example.qase.io" — requests then go to `https://api-<host>/v1` and `/v2`
-- `testops.run.id`: **Required** - specific test run ID (must be created beforehand)
+- `testops.run.id`: ID of an existing test run. Without it, the reporter creates a run
+- `testops.run.title`: Title of a run the reporter creates (default: "Automated run <date and time>")
+- `testops.run.description`: Description of a run the reporter creates
+- `testops.run.complete`: Complete the run after the results are sent (default: `true` for a created run, `false` for a run given by ID)
 - `testops.batch.size`: Batch size for result uploads (default: 100, maximum: 200 — larger values are clamped to 200, because the API rejects bigger requests)
 - `testops.statusFilter`: Array of test result statuses to exclude from TestOps reporting
 - `report.connection.local.path`: Directory for the local report (default: "./build/qase-report")
@@ -88,7 +92,7 @@ If your workspace is on the EU cluster (you open Qase at `app-eu.qase.io`), set 
 
 `environment`, `captureLogs`, `testops.defect` and `report.driver` are accepted for compatibility with the other Qase reporters, but the Go reporter does not use them yet.
 
-**Note**: For TestOps mode, you must create a test run first and specify its ID in the configuration. See [Test Run Management](#test-run-management) section below.
+See [Test Run Management](#test-run-management) for how runs are created and completed.
 
 ### Environment Variables
 
@@ -105,7 +109,7 @@ export QASE_LOGGING_FILE=true
 # TestOps Configuration
 export QASE_TESTOPS_API_TOKEN=your-api-token
 export QASE_TESTOPS_PROJECT=your-project-code
-export QASE_TESTOPS_RUN_ID=123
+export QASE_TESTOPS_RUN_TITLE="Nightly regression"
 export QASE_TESTOPS_API_HOST=qase.io  # eu.qase.io for the EU cluster
 export QASE_TESTOPS_BATCH_SIZE=100
 export QASE_TESTOPS_STATUS_FILTER=skipped
@@ -122,7 +126,6 @@ The reporter is created from `qase.config.json` and environment variables when t
 ```go
 import "github.com/qase-tms/qase-go/pkg/qase-go/config"
 
-runID := int64(123)
 cfg := &config.Config{
     Mode:     "testops",
     Fallback: "report",
@@ -138,7 +141,7 @@ cfg := &config.Config{
         },
         Project: "your-project-code",
         Run: config.RunConfig{
-            ID: &runID, // Required in testops mode
+            Title: "Nightly regression", // Or ID: &runID to report to an existing run
         },
     },
     Report: config.ReportConfig{
@@ -594,13 +597,24 @@ func TestMain(m *testing.M) {
 
 ### Test Run Management
 
-**Important**: The reporter does not create or complete test runs automatically. You must specify an existing test run ID in your configuration.
+Without a run ID, the reporter creates a test run when it sends the first results, and completes it after the last package has sent its results (Go reporter 1.3.0 or later). The run is created with the title from `testops.run.title`, or `Automated run <date and time>`.
+
+`go test ./...` starts a separate test binary for each package. All packages of one `go test` invocation report to the same run, and the run is completed when the last package with `qase.TestMainForPackage` finishes. If packages run one after another, the run can be completed before a later package sends its results; Qase still adds those results to the run. Test binaries started outside `go test` (for example, built with `go test -c`) each create their own run.
+
+| Configuration | Run used | Completed |
+|---|---|---|
+| No `run.id` | Created by the reporter | Yes, unless `run.complete` is `false` |
+| `run.id` set | The given run | Only if `run.complete` is `true` |
+
+A run given by ID is left open by default, because other jobs may still report to it.
+
+#### Using an Existing Test Run
+
+Create a run before the tests and pass its ID as `QASE_TESTOPS_RUN_ID`, for example when several CI jobs report to one run.
 
 On the EU cluster, use `https://api-eu.qase.io` in place of `https://api.qase.io` in the cURL examples below, and add `--api-host api-eu.qase.io` to the qasectl commands.
 
-#### Creating Test Runs
-
-You can create test runs using:
+You can create a test run using:
 
 **cURL:**
 
@@ -623,9 +637,7 @@ curl --request POST \
 qasectl testops run create --project DEMO --token <token> --title "My test run"
 ```
 
-#### Completing Test Runs
-
-You can complete test runs using:
+When all jobs have reported, complete the run using:
 
 **cURL:**
 

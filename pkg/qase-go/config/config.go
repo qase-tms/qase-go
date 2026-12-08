@@ -56,7 +56,13 @@ type APIConfig struct {
 
 // RunConfig represents test run configuration
 type RunConfig struct {
-	ID *int64 `json:"id,omitempty"` // Test run ID
+	// ID of an existing run. Without it the reporter creates a run.
+	ID          *int64 `json:"id,omitempty"`
+	Title       string `json:"title,omitempty"`
+	Description string `json:"description,omitempty"`
+	// Complete defaults to true for a run the reporter creates and to false
+	// for a run given by ID, which may still receive results from elsewhere.
+	Complete *bool `json:"complete,omitempty"`
 }
 
 // BatchConfig represents batch configuration
@@ -158,6 +164,16 @@ func (c *Config) LoadFromEnvironment() {
 		if id, err := strconv.ParseInt(runID, 10, 64); err == nil {
 			c.TestOps.Run.ID = &id
 		}
+	}
+	if title := os.Getenv(QaseTestOpsRunTitleEnvVar); title != "" {
+		c.TestOps.Run.Title = title
+	}
+	if description := os.Getenv(QaseTestOpsRunDescriptionEnvVar); description != "" {
+		c.TestOps.Run.Description = description
+	}
+	if complete := os.Getenv(QaseTestOpsRunCompleteEnvVar); complete != "" {
+		value := strings.ToLower(complete) == "true"
+		c.TestOps.Run.Complete = &value
 	}
 
 	// TestOps other configuration
@@ -264,8 +280,8 @@ func (c *Config) Validate() error {
 		if c.TestOps.Project == "" {
 			return fmt.Errorf("project code is required when mode is %s", MODE_TESTOPS)
 		}
-		if c.TestOps.Run.ID == nil || *c.TestOps.Run.ID == 0 {
-			return fmt.Errorf("run ID is required when mode is %s", MODE_TESTOPS)
+		if c.TestOps.Run.ID != nil && *c.TestOps.Run.ID <= 0 {
+			return fmt.Errorf("run ID must be positive, got %d", *c.TestOps.Run.ID)
 		}
 
 		// Validate status filter if provided

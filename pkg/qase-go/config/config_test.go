@@ -93,12 +93,25 @@ func TestConfigValidation(t *testing.T) {
 			expectError: true,
 		},
 		{
-			name: "testops mode without run ID",
+			name: "testops mode without run ID creates a run",
 			config: func() *Config {
 				c := NewConfig()
 				c.Mode = "testops"
 				c.TestOps.API.Token = "token"
 				c.TestOps.Project = "DEMO"
+				return c
+			}(),
+			expectError: false,
+		},
+		{
+			name: "testops mode with zero run ID",
+			config: func() *Config {
+				c := NewConfig()
+				c.Mode = "testops"
+				c.TestOps.API.Token = "token"
+				c.TestOps.Project = "DEMO"
+				runID := int64(0)
+				c.TestOps.Run.ID = &runID
 				return c
 			}(),
 			expectError: true,
@@ -457,5 +470,25 @@ func TestStatusFilterValidation(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestLoadFromEnvironment_RunSettings(t *testing.T) {
+	t.Setenv(QaseTestOpsRunTitleEnvVar, "Nightly")
+	t.Setenv(QaseTestOpsRunDescriptionEnvVar, "from CI")
+	t.Setenv(QaseTestOpsRunCompleteEnvVar, "false")
+
+	cfg := NewConfig()
+	cfg.LoadFromEnvironment()
+
+	run := cfg.TestOps.Run
+	if run.Title != "Nightly" || run.Description != "from CI" {
+		t.Errorf("title %q, description %q", run.Title, run.Description)
+	}
+	if run.Complete == nil || *run.Complete {
+		t.Errorf("complete = %v, want false", run.Complete)
+	}
+	if NewConfig().TestOps.Run.Complete != nil {
+		t.Error("complete must be unset by default so it can depend on whether the run was created")
 	}
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/qase-tms/qase-go/pkg/qase-go/config"
 	"github.com/qase-tms/qase-go/pkg/qase-go/domain"
+	"github.com/qase-tms/qase-go/pkg/qase-go/logging"
 )
 
 // TestOpsClient defines the interface for test operations client
@@ -21,6 +22,7 @@ type TestOpsReporter struct {
 	client       TestOpsClient
 	results      []*domain.TestResult
 	runID        int64
+	run          *testRun
 	config       *config.Config
 	statusFilter []string
 }
@@ -46,6 +48,32 @@ func NewTestOpsReporterWithConfig(client TestOpsClient, runID int64, cfg *config
 		config:       cfg,
 		statusFilter: statusFilter,
 	}
+}
+
+// newTestOpsReporterForConfig returns a reporter that sends results to the
+// configured run, or creates one when no run ID is configured.
+func newTestOpsReporterForConfig(client TestOpsClient, cfg *config.Config) (*TestOpsReporter, error) {
+	reporter := NewTestOpsReporterWithConfig(client, 0, cfg)
+	runs, ok := client.(runClient)
+	if !ok {
+		if cfg.TestOps.Run.ID == nil {
+			return nil, fmt.Errorf("test run ID is required: the TestOps client cannot create runs")
+		}
+		reporter.runID = *cfg.TestOps.Run.ID
+		return reporter, nil
+	}
+	reporter.run = newTestRun(runs, cfg)
+	reporter.runID = reporter.run.knownID()
+	return reporter, nil
+}
+
+// StartTestRun registers this test binary in the shared run, so the run is
+// not completed while the binary still has results to send.
+func (r *TestOpsReporter) StartTestRun(ctx context.Context) error {
+	if r.run == nil {
+		return nil
+	}
+	return r.run.begin()
 }
 
 // shouldIncludeResult checks if a result should be included based on status filter
@@ -86,24 +114,47 @@ func (r *TestOpsReporter) AddResult(result *domain.TestResult) error {
 		return nil // Silently skip filtered results
 	}
 
-	// Set run ID
-	result.SetRunID(r.runID)
+	if r.runID != 0 {
+		result.SetRunID(r.runID)
+	}
 
 	r.results = append(r.results, result)
 	return nil
 }
 
-// CompleteTestRun sends all collected results to TestOps
+// CompleteTestRun sends all collected results to TestOps and completes the
+// run when configured to
 func (r *TestOpsReporter) CompleteTestRun(ctx context.Context) error {
+	err := r.uploadResults(ctx)
+	if r.run != nil {
+		// Done even after a failed upload, so a shared run is not left open.
+		if finishErr := r.run.finish(ctx); finishErr != nil {
+			logging.Warn("Warning: failed to complete test run: %v", finishErr)
+		}
+	}
+	return err
+}
+
+func (r *TestOpsReporter) uploadResults(ctx context.Context) error {
 	if len(r.results) == 0 {
-		return nil // No results to send
+		return nil
 	}
 
-	// Send all results to TestOps
-	if err := r.client.UploadResults(ctx, r.runID, r.results); err != nil {
+	runID := r.runID
+	if r.run != nil {
+		id, err := r.run.resolve(ctx)
+		if err != nil {
+			return err
+		}
+		runID = id
+	}
+	for _, result := range r.results {
+		result.SetRunID(runID)
+	}
+
+	if err := r.client.UploadResults(ctx, runID, r.results); err != nil {
 		return fmt.Errorf("failed to upload results: %w", err)
 	}
-
 	return nil
 }
 
