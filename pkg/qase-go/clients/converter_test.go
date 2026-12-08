@@ -862,3 +862,28 @@ func TestV2Converter_ConvertTestResult_WithTags(t *testing.T) {
 func stringPtr(s string) *string {
 	return &s
 }
+
+func TestV2Converter_GroupParametersSendValuesInParams(t *testing.T) {
+	result := domain.NewTestResult("group params")
+	result.SetParam("browser", "chrome")
+	result.SetGroupParam("login", "admin")
+	result.SetGroupParam("password", "secret")
+
+	apiResult, err := NewV2Converter().ConvertTestResult(result)
+	if err != nil {
+		t.Fatalf("ConvertTestResult: %v", err)
+	}
+
+	params := apiResult.GetParams()
+	want := map[string]string{"browser": "chrome", "login": "admin", "password": "secret"}
+	for k, v := range want {
+		if params[k] != v {
+			t.Errorf("params[%q] = %q, want %q", k, params[k], v)
+		}
+	}
+
+	groups := apiResult.GetParamGroups()
+	if len(groups) != 1 || len(groups[0]) != 2 || groups[0][0] != "login" || groups[0][1] != "password" {
+		t.Errorf("param_groups = %v, want [[login password]]", groups)
+	}
+}

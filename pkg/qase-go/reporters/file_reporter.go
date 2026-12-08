@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"time"
 
 	"github.com/qase-tms/qase-go/pkg/qase-go/config"
@@ -27,14 +28,14 @@ type FileReporterConfig struct {
 
 // RunReport represents the run.json structure per Qase report specification
 type RunReport struct {
-	Title       string              `json:"title"`
-	Execution   RunExecution        `json:"execution"`
-	Stats       RunStats            `json:"stats"`
-	Results     []RunResultSummary  `json:"results"`
-	Threads     []string            `json:"threads"`
-	Suites      []string            `json:"suites"`
-	Environment *string             `json:"environment"`
-	HostData    map[string]string   `json:"host_data,omitempty"`
+	Title       string             `json:"title"`
+	Execution   RunExecution       `json:"execution"`
+	Stats       RunStats           `json:"stats"`
+	Results     []RunResultSummary `json:"results"`
+	Threads     []string           `json:"threads"`
+	Suites      []string           `json:"suites"`
+	Environment *string            `json:"environment"`
+	HostData    map[string]string  `json:"host_data,omitempty"`
 }
 
 // RunExecution represents execution timing in run.json
@@ -207,11 +208,15 @@ func (r *FileReporter) CompleteTestRun(ctx context.Context) error {
 		}
 	}
 
-	// Write run.json (merging with existing if present)
+	// go test ./... runs packages as parallel processes that all merge into one run.json.
 	runFile := filepath.Join(outputPath, "run.json")
-	runReport := r.generateRunReport()
+	unlock, err := lockFile(runFile + ".lock")
+	if err != nil {
+		return fmt.Errorf("failed to lock run.json: %w", err)
+	}
+	defer unlock()
 
-	// Try to read and merge with existing run.json
+	runReport := r.generateRunReport()
 	if existingData, err := os.ReadFile(runFile); err == nil {
 		var existing RunReport
 		if err := json.Unmarshal(existingData, &existing); err == nil {
@@ -225,10 +230,67 @@ func (r *FileReporter) CompleteTestRun(ctx context.Context) error {
 		return fmt.Errorf("failed to marshal run report: %w", err)
 	}
 
-	if err := os.WriteFile(runFile, data, 0644); err != nil {
+	if err := writeFileAtomic(runFile, data); err != nil {
 		return fmt.Errorf("failed to write run.json: %w", err)
 	}
 
+	return nil
+}
+
+const (
+	lockRetryInterval = 50 * time.Millisecond
+	lockTimeout       = 30 * time.Second
+	// A lock older than this is left by a crashed process.
+	lockStaleAfter = 2 * time.Minute
+)
+
+// lockFile takes an exclusive lock shared between processes. O_EXCL file
+// creation is used instead of flock because it also works on Windows.
+func lockFile(path string) (func(), error) {
+	deadline := time.Now().Add(lockTimeout)
+	for {
+		f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
+		if err == nil {
+			f.Close()
+			return func() { os.Remove(path) }, nil
+		}
+		if !os.IsExist(err) {
+			return nil, err
+		}
+		if info, statErr := os.Stat(path); statErr == nil && time.Since(info.ModTime()) > lockStaleAfter {
+			os.Remove(path)
+			continue
+		}
+		if time.Now().After(deadline) {
+			return nil, fmt.Errorf("timed out waiting for %s", path)
+		}
+		time.Sleep(lockRetryInterval)
+	}
+}
+
+func writeFileAtomic(path string, data []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		os.Remove(tmpName)
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		os.Remove(tmpName)
+		return err
+	}
+	if err := os.Chmod(tmpName, 0644); err != nil {
+		os.Remove(tmpName)
+		return err
+	}
+	if err := os.Rename(tmpName, path); err != nil {
+		os.Remove(tmpName)
+		return err
+	}
 	return nil
 }
 
@@ -384,9 +446,19 @@ func (r *FileReporter) convertResult(domainResult *domain.TestResult) *Result {
 		fields = map[string]string{}
 	}
 
-	params := domainResult.Params
-	if params == nil {
-		params = map[string]string{}
+	params := make(map[string]string, len(domainResult.Params)+len(domainResult.GroupParams))
+	for k, v := range domainResult.Params {
+		params[k] = v
+	}
+	var paramGroups [][]string
+	if len(domainResult.GroupParams) > 0 {
+		keys := make([]string, 0, len(domainResult.GroupParams))
+		for k, v := range domainResult.GroupParams {
+			params[k] = v
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		paramGroups = [][]string{keys}
 	}
 
 	return &Result{
@@ -399,7 +471,7 @@ func (r *FileReporter) convertResult(domainResult *domain.TestResult) *Result {
 		Attachments: r.convertAttachments(domainResult.Attachments),
 		Steps:       r.convertSteps(domainResult.Steps, nil),
 		Params:      params,
-		ParamGroups: nil,
+		ParamGroups: paramGroups,
 		Relations:   r.convertRelations(domainResult.Relations),
 		Tags:        domainResult.Tags,
 		Muted:       domainResult.Muted,

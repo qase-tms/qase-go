@@ -112,7 +112,7 @@ func CreateSimpleResult(title string, status domain.TestResultStatus) *domain.Te
 	result := domain.NewTestResult(title)
 	result.Execution.Status = status
 
-	now := time.Now().Unix()
+	now := time.Now().UnixMilli()
 	result.Execution.StartTime = &now
 	result.Execution.EndTime = &now
 
@@ -135,7 +135,7 @@ func CreateStep(action string, status domain.StepStatus) domain.TestStep {
 	step := *domain.NewTestStep(action)
 	step.Execution.Status = status
 
-	now := time.Now().Unix()
+	now := time.Now().UnixMilli()
 	step.Execution.StartTime = &now
 	step.Execution.EndTime = &now
 

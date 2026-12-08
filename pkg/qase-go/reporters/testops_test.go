@@ -526,3 +526,16 @@ func createTestResultWithStatus(title string, status domain.TestResultStatus) *d
 	result.Execution.Status = status
 	return result
 }
+
+func TestCreateHelpers_UseMilliseconds(t *testing.T) {
+	// Converters treat step times as milliseconds; seconds would land in 1970.
+	const year2001InMillis = 1e12
+	result := CreateSimpleResult("result", domain.StatusPassed)
+	step := CreateStep("step", domain.StepStatusPassed)
+	if *result.Execution.StartTime < year2001InMillis {
+		t.Errorf("result start time %d is not in milliseconds", *result.Execution.StartTime)
+	}
+	if *step.Execution.StartTime < year2001InMillis {
+		t.Errorf("step start time %d is not in milliseconds", *step.Execution.StartTime)
+	}
+}

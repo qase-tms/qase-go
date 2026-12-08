@@ -1,3 +1,32 @@
+# qase-go@1.2.3
+
+## What's fixed
+
+Results now reach Qase as they happened, and the API token no longer reaches the logs:
+
+- A test that calls `t.Skip` inside `qase.Test` is reported as `skipped`. It used to be reported as `passed`
+- A panic inside `qase.Test` or `qase.TestWithSteps` is reported as `invalid` **and now fails the Go test**. It used to be recovered silently, so `go test` showed PASS. The remaining tests still run and their results are still sent. If you relied on a panicking test passing, it now fails
+- A step's status reflects the step itself: `failed` when it fails or panics, `skipped` when it calls `t.Skip`. Previously every step after the first failure was marked `failed`, and a step that panicked was marked `passed`. A panic in a nested step keeps the stacktrace of the place it happened
+- Group parameter values are sent in `params`, and their names go to `param_groups` as one group. Previously the values were dropped and every name became its own group. The local report writes `param_groups` too
+- When the upload to TestOps fails and `fallback` is `report`, the local report contains every collected result. It used to be written empty
+- The configuration logged at start-up shows `***` instead of the API token
+- An invalid `statusMapping` entry is ignored with a warning, and the valid entries still apply. Previously one invalid entry disabled reporting altogether
+- Calls to the Qase API are retried up to 3 times with backoff on network errors and on HTTP 429, 502, 503 and 504, and time out after 5 minutes. Previously one transient error lost the whole upload and a hung connection blocked the test run indefinitely
+- Packages running in parallel under `go test ./...` in `report` mode no longer overwrite each other's totals in `run.json`
+- A test package without `TestMain` gets a warning that its results will not be sent
+- `qase.TestWithSteps` no longer panics on `AddStep` when reporting is off
+- `mode: off` no longer logs an error on every run, and a configuration validation warning is no longer lost before logging starts
+- `CoreReporter.GetResults` returns the collected results instead of an empty list
+- `reporters.CreateSimpleResult` and `reporters.CreateStep` set timestamps in milliseconds, like the rest of the reporter
+
+## Documentation
+
+- The README and usage guide describe how each test outcome is reported, how to link results to test cases with `QaseIDs`, and that tests wrapped in `qase.Test` must not call `t.Parallel()`
+- `statusFilter` examples now show that it lists statuses to exclude
+- Options that the Go reporter accepts but does not use yet (`environment`, `captureLogs`, `testops.defect`, `report.driver`) are marked as such, and the report format is documented as JSON only
+- Fixed the `qasectl` commands, the `AttachContent` MIME type example, a status mapping example that didn't compile, and the API reference link
+- Removed claims about assertion error details and turning logging off, which the reporter does not do
+
 # qase-go@1.2.2
 
 ## What's fixed

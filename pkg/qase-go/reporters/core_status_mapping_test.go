@@ -161,93 +161,42 @@ func TestCoreReporter_StatusMapping(t *testing.T) {
 	}
 }
 
-func TestCoreReporter_StatusMapping_InvalidConfig(t *testing.T) {
+func TestCoreReporter_StatusMapping_InvalidEntriesAreSkipped(t *testing.T) {
 	tests := []struct {
-		name        string
-		config      *config.Config
-		expectError bool
-		errorMsg    string
+		name    string
+		mapping map[string]string
 	}{
-		{
-			name: "invalid source status in mapping",
-			config: &config.Config{
-				Mode:     "report",
-				Fallback: "off",
-				StatusMapping: map[string]string{
-					"unknown": "failed",
-				},
-				Report: config.ReportConfig{
-					Driver: "local",
-					Connection: config.ConnectionConfig{
-						Local: config.LocalConfig{
-							Path:   "./test-reports",
-							Format: "json",
-						},
-					},
-				},
-			},
-			expectError: true,
-			errorMsg:    "invalid status mapping configuration",
-		},
-		{
-			name: "invalid target status in mapping",
-			config: &config.Config{
-				Mode:     "report",
-				Fallback: "off",
-				StatusMapping: map[string]string{
-					"failed": "unknown",
-				},
-				Report: config.ReportConfig{
-					Driver: "local",
-					Connection: config.ConnectionConfig{
-						Local: config.LocalConfig{
-							Path:   "./test-reports",
-							Format: "json",
-						},
-					},
-				},
-			},
-			expectError: true,
-			errorMsg:    "invalid status mapping configuration",
-		},
-		{
-			name: "mapping to same status",
-			config: &config.Config{
-				Mode:     "report",
-				Fallback: "off",
-				StatusMapping: map[string]string{
-					"failed": "failed",
-				},
-				Report: config.ReportConfig{
-					Driver: "local",
-					Connection: config.ConnectionConfig{
-						Local: config.LocalConfig{
-							Path:   "./test-reports",
-							Format: "json",
-						},
-					},
-				},
-			},
-			expectError: true,
-			errorMsg:    "invalid status mapping configuration",
-		},
+		{name: "invalid source status", mapping: map[string]string{"unknown": "failed"}},
+		{name: "invalid target status", mapping: map[string]string{"failed": "unknown"}},
+		{name: "mapping to same status", mapping: map[string]string{"failed": "failed"}},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// Create core reporter
-			_, err := NewCoreReporter(tt.config)
+			mapping := map[string]string{"invalid": "failed"}
+			for k, v := range tt.mapping {
+				mapping[k] = v
+			}
+			cfg := &config.Config{
+				Mode:          "report",
+				Fallback:      "off",
+				StatusMapping: mapping,
+				Report: config.ReportConfig{
+					Connection: config.ConnectionConfig{
+						Local: config.LocalConfig{Path: t.TempDir(), Format: "json"},
+					},
+				},
+			}
 
-			if tt.expectError {
-				if err == nil {
-					t.Errorf("Expected error but got none")
-				} else if tt.errorMsg != "" && !contains(err.Error(), tt.errorMsg) {
-					t.Errorf("Expected error message to contain '%s', got '%s'", tt.errorMsg, err.Error())
-				}
-			} else {
-				if err != nil {
-					t.Errorf("Unexpected error: %v", err)
-				}
+			cr, err := NewCoreReporter(cfg)
+			if err != nil {
+				t.Fatalf("an invalid entry must not disable the reporter: %v", err)
+			}
+
+			got := cr.GetStatusMapping().GetMappings()
+			want := map[domain.TestResultStatus]domain.TestResultStatus{domain.StatusInvalid: domain.StatusFailed}
+			if len(got) != len(want) || got[domain.StatusInvalid] != domain.StatusFailed {
+				t.Errorf("mapping = %v, want only the valid entry %v", got, want)
 			}
 		})
 	}
