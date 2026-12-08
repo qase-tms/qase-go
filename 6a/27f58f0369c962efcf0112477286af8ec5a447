@@ -1,0 +1,19 @@
+expected/go-examples.yaml
+  s_b0c517b0bab0fb::t_1b6de2d13b8f9c 193
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6a27f58f0369c962efcf0112477286af8ec5a447",
+  "prompts": {},
+  "sessions": {
+    "s_b0c517b0bab0fb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a8b62a70-7f30-4963-89eb-521612cf6d50",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dmitrii Gridnev <dgridnev@qase.io>"
+    }
+  }
+}
