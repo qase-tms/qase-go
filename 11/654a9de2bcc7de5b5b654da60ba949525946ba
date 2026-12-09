@@ -1,0 +1,19 @@
+pkg/qase-go/qase/parallel_test.go
+  s_b0c517b0bab0fb::t_83efb7b4c83ae8 4,27-48,82,89,176-178,181,188
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "11654a9de2bcc7de5b5b654da60ba949525946ba",
+  "prompts": {},
+  "sessions": {
+    "s_b0c517b0bab0fb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a8b62a70-7f30-4963-89eb-521612cf6d50",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dmitrii Gridnev <dgridnev@qase.io>"
+    }
+  }
+}
