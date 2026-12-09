@@ -1,6 +1,7 @@
 package qase
 
 import (
+	"flag"
 	"fmt"
 	"strings"
 	"sync"
@@ -21,6 +22,28 @@ func useMemoryReporter(t *testing.T) {
 		t.Fatalf("init reporter: %v", err)
 	}
 	t.Cleanup(func() { reporter = saved })
+}
+
+// barrier lets parallel tests start together so that their steps interleave.
+// It gives up after a short wait: go test runs at most -parallel tests at once.
+type barrier struct {
+	wg  sync.WaitGroup
+	all chan struct{}
+}
+
+func newBarrier(n int) *barrier {
+	b := &barrier{all: make(chan struct{})}
+	b.wg.Add(n)
+	go func() { b.wg.Wait(); close(b.all) }()
+	return b
+}
+
+func (b *barrier) arrive() {
+	b.wg.Done()
+	select {
+	case <-b.all:
+	case <-time.After(200 * time.Millisecond):
+	}
 }
 
 func resultsByTitle(prefix string) map[string]*domain.TestResult {
@@ -56,18 +79,14 @@ func TestParallelTestsKeepTheirOwnSteps(t *testing.T) {
 	useMemoryReporter(t)
 	const n = 8
 
-	// The barrier makes every test start before any of them adds a step, so
-	// the steps of all tests interleave.
-	var started sync.WaitGroup
-	started.Add(n)
+	started := newBarrier(n)
 	t.Run("group", func(t *testing.T) {
 		for i := 0; i < n; i++ {
 			i := i
 			t.Run(fmt.Sprintf("p%d", i), func(t *testing.T) {
 				t.Parallel()
 				Test(t, TestMetadata{Title: fmt.Sprintf("parallel %d", i)}, func() {
-					started.Done()
-					started.Wait()
+					started.arrive()
 					Step(t, StepMetadata{Name: fmt.Sprintf("outer %d", i)}, func() {
 						time.Sleep(time.Millisecond)
 						Step(t, StepMetadata{Name: fmt.Sprintf("inner %d", i)}, func() {})
@@ -154,18 +173,19 @@ func TestStepInSubtestWithoutItsOwnTestJoinsTheParent(t *testing.T) {
 }
 
 func TestUnscopedHelpersSkipAmbiguousParallelTests(t *testing.T) {
+	if p := flag.Lookup("test.parallel"); p != nil && p.Value.String() == "1" {
+		t.Skip("needs two tests running at once")
+	}
 	useMemoryReporter(t)
 
-	var started sync.WaitGroup
-	started.Add(2)
+	started := newBarrier(2)
 	t.Run("group", func(t *testing.T) {
 		for i := 0; i < 2; i++ {
 			i := i
 			t.Run(fmt.Sprintf("p%d", i), func(t *testing.T) {
 				t.Parallel()
 				Test(t, TestMetadata{Title: fmt.Sprintf("ambiguous %d", i)}, func() {
-					started.Done()
-					started.Wait()
+					started.arrive()
 					AddMessage("which test?")
 					// Keep both tests running until both have tried.
 					time.Sleep(10 * time.Millisecond)
