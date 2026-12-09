@@ -142,7 +142,27 @@ Without `QaseIDs`, the result is linked by its suite path and title.
 
 A step gets its own status: `failed` when it fails or panics, `skipped` when it calls `t.Skip`, otherwise `passed`.
 
-The reporter keeps one current test per package, so tests wrapped in `qase.Test` must not call `t.Parallel()`, and `qase.Test` calls must not be nested.
+### Parallel Tests and Subtests
+
+Tests wrapped in `qase.Test` can call `t.Parallel()` and can be nested with `t.Run`: each `qase.Test` reports its own result with its own steps. A `qase.Step` inside a `t.Run` subtest without its own `qase.Test` is added to the enclosing test.
+
+`qase.AddMessage`, `qase.AddAttachments` and `qase.AttachContent` don't take `t`, so in parallel tests they can't tell which test is calling them and are ignored with a warning. Use `qase.AddMessageT`, `qase.AddAttachmentsT` and `qase.AttachContentT` there:
+
+```go
+func TestCheckout(t *testing.T) {
+    for _, region := range []string{"eu", "us"} {
+        region := region
+        t.Run(region, func(t *testing.T) {
+            t.Parallel()
+            qase.Test(t, qase.TestMetadata{Title: "Checkout in " + region}, func() {
+                qase.Step(t, qase.StepMetadata{Name: "Pay"}, func() {
+                    qase.AddMessageT(t, "paid in "+region)
+                })
+            })
+        })
+    }
+}
+```
 
 ### Running Tests
 

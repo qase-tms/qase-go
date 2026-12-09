@@ -1,3 +1,14 @@
+# qase-go@1.4.0
+
+## What's new
+
+Tests wrapped in `qase.Test` can run in parallel and be nested:
+
+- With `t.Parallel()`, each test reports its own result, steps, messages and attachments. Previously the steps of all running tests went to one of them, and the rest were reported without steps
+- A `qase.Test` inside a `t.Run` subtest reports its own result, and the enclosing test keeps its steps. Previously the enclosing test lost the steps added after the subtest
+- A `qase.Step` in a `t.Run` subtest without its own `qase.Test` is added to the enclosing test
+- New `qase.AddMessageT`, `qase.AddAttachmentsT` and `qase.AttachContentT` take the test's `*testing.T`. `qase.AddMessage`, `qase.AddAttachments` and `qase.AttachContent` keep working in tests that don't run in parallel; while several tests run in parallel they are ignored with a warning, because they can't tell which test is calling them
+
 # qase-go@1.3.0
 
 ## What's new

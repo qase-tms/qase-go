@@ -22,14 +22,10 @@ import (
 )
 
 var (
-	reporter          *reporters.CoreReporter
-	once              sync.Once
-	currentTestResult *domain.TestResult
-	currentTestMutex  sync.RWMutex
-	currentStepStack  []*domain.TestStep
-	stepStackMutex    sync.RWMutex
-	testMainRunning   int32
-	testMainCheck     sync.Once
+	reporter        *reporters.CoreReporter
+	once            sync.Once
+	testMainRunning int32
+	testMainCheck   sync.Once
 )
 
 func init() {
@@ -107,10 +103,6 @@ func Test(t *testing.T, meta TestMetadata, fn func()) {
 	}
 
 	result := startTestResult(t, meta)
-	defer func() {
-		clearCurrentTestResult()
-		clearStepStack()
-	}()
 	defer finishTestResult(t, result)
 
 	fn()
@@ -133,10 +125,6 @@ func TestWithSteps(t *testing.T, meta TestMetadata, fn func(*TestStepBuilder)) {
 	}
 
 	result := startTestResult(t, meta)
-	defer func() {
-		clearCurrentTestResult()
-		clearStepStack()
-	}()
 	defer finishTestResult(t, result)
 
 	fn(&TestStepBuilder{result: result})
@@ -158,13 +146,15 @@ func startTestResult(t *testing.T, meta TestMetadata) *domain.TestResult {
 	result.Execution.StartTime = &startTime
 
 	applyTestMetadata(result, meta)
-	setCurrentTestResult(result)
+	beginResult(t, result)
 	return result
 }
 
 // finishTestResult records the outcome of the test body. It must be deferred
 // directly so that recover() sees a panic from the test body.
 func finishTestResult(t *testing.T, result *domain.TestResult) {
+	endResult(t, result)
+
 	endTime := time.Now().UnixMilli()
 	result.Execution.EndTime = &endTime
 	if result.Execution.StartTime != nil {
@@ -256,7 +246,7 @@ func (b *TestStepBuilder) AddStep(action string, status domain.StepStatus) {
 	}
 	step := domain.NewTestStep(action)
 	step.Execution.Status = status
-	b.result.AddStep(*step)
+	withResult(b.result, func(r *domain.TestResult) { r.AddStep(*step) })
 }
 
 // AddStepWithData adds a step with additional data to the test result
@@ -272,34 +262,40 @@ func (b *TestStepBuilder) AddStepWithData(action string, status domain.StepStatu
 			step.Data.Data = &text
 		}
 	}
-	b.result.AddStep(*step)
+	withResult(b.result, func(r *domain.TestResult) { r.AddStep(*step) })
 }
 
-// AddMessage adds a message to the current test result
+// AddMessage adds a message to the current test result. When several tests
+// run in parallel it cannot tell which one is calling; use AddMessageT there.
 func AddMessage(message string) {
 	if reporter == nil {
 		return
 	}
+	addMessage(soleResult(), message)
+}
 
-	// Get current test result
-	currentResult := getCurrentTestResult()
-	if currentResult == nil {
-		// No current test result, just log the message
+// AddMessageT adds a message to the result of test t.
+func AddMessageT(t *testing.T, message string) {
+	if reporter == nil {
+		return
+	}
+	addMessage(currentResult(t), message)
+}
+
+func addMessage(result *domain.TestResult, message string) {
+	if result == nil {
 		logging.Debug("Test message: %s (no current test result)", message)
 		return
 	}
-
-	// Add message to current test result
-	currentResult.AddMessage(message)
+	withResult(result, func(r *domain.TestResult) { r.AddMessage(message) })
 	logging.Debug("Test message: %s", message)
 }
 
 // Step executes a test step with metadata
 func Step(t *testing.T, meta StepMetadata, fn func()) {
-	// Get current test result
-	currentResult := getCurrentTestResult()
+	step := domain.NewTestStep(meta.Name)
+	currentResult := pushStep(t, step)
 	if currentResult == nil {
-		// No current test result, just log and execute
 		logging.Debug("Executing step: %s (no current test result)", meta.Name)
 		if meta.ExpectedResult != "" {
 			logging.Debug("Step expected result: %s", meta.ExpectedResult)
@@ -308,8 +304,6 @@ func Step(t *testing.T, meta StepMetadata, fn func()) {
 		return
 	}
 
-	// Create step
-	step := domain.NewTestStep(meta.Name)
 	if meta.ExpectedResult != "" {
 		step.SetExpectedResult(meta.ExpectedResult)
 	}
@@ -321,19 +315,11 @@ func Step(t *testing.T, meta StepMetadata, fn func()) {
 	startTime := time.Now().UnixMilli()
 	step.Execution.StartTime = &startTime
 
-	// Push step to stack for nested step support
-	pushCurrentStep(step)
-
 	failedBefore := t.Failed()
 	completed := false
 
 	defer func() {
 		r := recover()
-
-		poppedStep := popCurrentStep()
-		if poppedStep != step {
-			logging.Warn("Step stack mismatch: expected %p, got %p", step, poppedStep)
-		}
 
 		endTime := time.Now().UnixMilli()
 		step.Execution.EndTime = &endTime
@@ -362,12 +348,7 @@ func Step(t *testing.T, meta StepMetadata, fn func()) {
 			step.Execution.Status = domain.StepStatusPassed
 		}
 
-		parentStep := getCurrentStep()
-		if parentStep != nil {
-			parentStep.AddStep(*step)
-		} else {
-			currentResult.AddStep(*step)
-		}
+		popStep(t, step, currentResult)
 
 		if sp != nil {
 			panic(sp)
@@ -383,112 +364,67 @@ func Step(t *testing.T, meta StepMetadata, fn func()) {
 	completed = true
 }
 
-// AddAttachments adds file attachments to the current test result
+// AddAttachments adds file attachments to the current test result. When
+// several tests run in parallel it cannot tell which one is calling; use
+// AddAttachmentsT there.
 func AddAttachments(filePaths ...string) {
 	if reporter == nil {
 		return
 	}
+	addAttachments(soleResult(), filePaths)
+}
 
-	// Get current test result
-	currentResult := getCurrentTestResult()
-	if currentResult == nil {
-		// No current test result, just log the attachments
+// AddAttachmentsT adds file attachments to the result of test t.
+func AddAttachmentsT(t *testing.T, filePaths ...string) {
+	if reporter == nil {
+		return
+	}
+	addAttachments(currentResult(t), filePaths)
+}
+
+func addAttachments(result *domain.TestResult, filePaths []string) {
+	if result == nil {
 		for _, path := range filePaths {
 			logging.Debug("Adding attachment: %s (no current test result)", path)
 		}
 		return
 	}
-
-	// Add attachments to current test result
-	for _, path := range filePaths {
-		attachment := domain.Attachment{
-			FileName: path,
+	withResult(result, func(r *domain.TestResult) {
+		for _, path := range filePaths {
+			attachment := domain.Attachment{FileName: path}
+			attachment.SetFilePath(path)
+			r.AddAttachment(attachment)
+			logging.Debug("Adding attachment: %s", path)
 		}
-		attachment.SetFilePath(path)
-		currentResult.AddAttachment(attachment)
-		logging.Debug("Adding attachment: %s", path)
-	}
+	})
 }
 
-// AttachContent adds content as an attachment to the current test result
+// AttachContent adds content as an attachment to the current test result.
+// When several tests run in parallel it cannot tell which one is calling; use
+// AttachContentT there.
 func AttachContent(name, content, mimeType string) {
 	if reporter == nil {
 		return
 	}
+	attachContent(soleResult(), name, content, mimeType)
+}
 
-	// Get current test result
-	currentResult := getCurrentTestResult()
-	if currentResult == nil {
-		// No current test result, just log the content attachment
+// AttachContentT adds content as an attachment to the result of test t.
+func AttachContentT(t *testing.T, name, content, mimeType string) {
+	if reporter == nil {
+		return
+	}
+	attachContent(currentResult(t), name, content, mimeType)
+}
+
+func attachContent(result *domain.TestResult, name, content, mimeType string) {
+	if result == nil {
 		logging.Debug("Adding content attachment: %s (type: %s) (no current test result)", name, mimeType)
 		return
 	}
-
-	// Add content attachment to current test result
-	attachment := domain.Attachment{
-		FileName: name,
-		Content:  []byte(content),
-		MimeType: mimeType,
-	}
-	currentResult.AddAttachment(attachment)
+	attachment := domain.Attachment{FileName: name, Content: []byte(content), MimeType: mimeType}
+	withResult(result, func(r *domain.TestResult) { r.AddAttachment(attachment) })
 	logging.Debug("Adding content attachment: %s (type: %s)", name, mimeType)
-}
-
-// setCurrentTestResult sets the current test result for step collection
-func setCurrentTestResult(result *domain.TestResult) {
-	currentTestMutex.Lock()
-	defer currentTestMutex.Unlock()
-	currentTestResult = result
-}
-
-// clearCurrentTestResult clears the current test result
-func clearCurrentTestResult() {
-	currentTestMutex.Lock()
-	defer currentTestMutex.Unlock()
-	currentTestResult = nil
-}
-
-// getCurrentTestResult gets the current test result
-func getCurrentTestResult() *domain.TestResult {
-	currentTestMutex.RLock()
-	defer currentTestMutex.RUnlock()
-	return currentTestResult
-}
-
-// pushCurrentStep pushes a step to the current step stack
-func pushCurrentStep(step *domain.TestStep) {
-	stepStackMutex.Lock()
-	defer stepStackMutex.Unlock()
-	currentStepStack = append(currentStepStack, step)
-}
-
-// popCurrentStep pops a step from the current step stack
-func popCurrentStep() *domain.TestStep {
-	stepStackMutex.Lock()
-	defer stepStackMutex.Unlock()
-	if len(currentStepStack) == 0 {
-		return nil
-	}
-	step := currentStepStack[len(currentStepStack)-1]
-	currentStepStack = currentStepStack[:len(currentStepStack)-1]
-	return step
-}
-
-// getCurrentStep gets the current step from the stack
-func getCurrentStep() *domain.TestStep {
-	stepStackMutex.RLock()
-	defer stepStackMutex.RUnlock()
-	if len(currentStepStack) == 0 {
-		return nil
-	}
-	return currentStepStack[len(currentStepStack)-1]
-}
-
-// clearStepStack clears the step stack
-func clearStepStack() {
-	stepStackMutex.Lock()
-	defer stepStackMutex.Unlock()
-	currentStepStack = nil
 }
 
 // InitializeGlobal initializes qase globally (for backward compatibility)
@@ -539,10 +475,7 @@ func IsGlobalInitialized() bool {
 func ResetGlobal() {
 	once = sync.Once{}
 	reporter = nil
-	currentTestMutex.Lock()
-	currentTestResult = nil
-	currentTestMutex.Unlock()
-	clearStepStack()
+	resetScopes()
 }
 
 // TestMain is a function that should be called in test main to properly complete the test run
