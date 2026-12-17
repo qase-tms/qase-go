@@ -32,6 +32,7 @@ type TestCase struct {
 	Type           *int32         `json:"type,omitempty"`
 	Layer          *int32         `json:"layer,omitempty"`
 	IsFlaky        *int32         `json:"is_flaky,omitempty"`
+	IsMuted        *bool          `json:"is_muted,omitempty"`
 	Behavior       *int32         `json:"behavior,omitempty"`
 	// Deprecated, use `isManual` and `isToBeAutomated` instead. Encodes the test case automation state as a single integer: `0` = manual, `1` = manual planned to be automated, `2` = automated.
 	// Deprecated
@@ -468,6 +469,38 @@ func (o *TestCase) HasIsFlaky() bool {
 // SetIsFlaky gets a reference to the given int32 and assigns it to the IsFlaky field.
 func (o *TestCase) SetIsFlaky(v int32) {
 	o.IsFlaky = &v
+}
+
+// GetIsMuted returns the IsMuted field value if set, zero value otherwise.
+func (o *TestCase) GetIsMuted() bool {
+	if o == nil || IsNil(o.IsMuted) {
+		var ret bool
+		return ret
+	}
+	return *o.IsMuted
+}
+
+// GetIsMutedOk returns a tuple with the IsMuted field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *TestCase) GetIsMutedOk() (*bool, bool) {
+	if o == nil || IsNil(o.IsMuted) {
+		return nil, false
+	}
+	return o.IsMuted, true
+}
+
+// HasIsMuted returns a boolean if a field has been set.
+func (o *TestCase) HasIsMuted() bool {
+	if o != nil && !IsNil(o.IsMuted) {
+		return true
+	}
+
+	return false
+}
+
+// SetIsMuted gets a reference to the given bool and assigns it to the IsMuted field.
+func (o *TestCase) SetIsMuted(v bool) {
+	o.IsMuted = &v
 }
 
 // GetBehavior returns the Behavior field value if set, zero value otherwise.
@@ -1278,6 +1311,9 @@ func (o TestCase) ToMap() (map[string]interface{}, error) {
 	}
 	if !IsNil(o.IsFlaky) {
 		toSerialize["is_flaky"] = o.IsFlaky
+	}
+	if !IsNil(o.IsMuted) {
+		toSerialize["is_muted"] = o.IsMuted
 	}
 	if !IsNil(o.Behavior) {
 		toSerialize["behavior"] = o.Behavior
