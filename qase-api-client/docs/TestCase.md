@@ -15,6 +15,7 @@ Name | Type | Description | Notes
 **Type** | Pointer to **int32** |  | [optional] 
 **Layer** | Pointer to **int32** |  | [optional] 
 **IsFlaky** | Pointer to **int32** |  | [optional] 
+**IsMuted** | Pointer to **bool** |  | [optional] 
 **Behavior** | Pointer to **int32** |  | [optional] 
 **Automation** | Pointer to **int32** | Deprecated, use &#x60;isManual&#x60; and &#x60;isToBeAutomated&#x60; instead. Encodes the test case automation state as a single integer: &#x60;0&#x60; &#x3D; manual, &#x60;1&#x60; &#x3D; manual planned to be automated, &#x60;2&#x60; &#x3D; automated. | [optional] 
 **IsManual** | Pointer to **bool** | &#x60;true&#x60; if the case is manual, &#x60;false&#x60; if it is automated. Combined with &#x60;isToBeAutomated&#x60;, replaces the deprecated &#x60;automation&#x60; field. | [optional] 
@@ -361,6 +362,31 @@ SetIsFlaky sets IsFlaky field to given value.
 `func (o *TestCase) HasIsFlaky() bool`
 
 HasIsFlaky returns a boolean if a field has been set.
+
+### GetIsMuted
+
+`func (o *TestCase) GetIsMuted() bool`
+
+GetIsMuted returns the IsMuted field if non-nil, zero value otherwise.
+
+### GetIsMutedOk
+
+`func (o *TestCase) GetIsMutedOk() (*bool, bool)`
+
+GetIsMutedOk returns a tuple with the IsMuted field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetIsMuted
+
+`func (o *TestCase) SetIsMuted(v bool)`
+
+SetIsMuted sets IsMuted field to given value.
+
+### HasIsMuted
+
+`func (o *TestCase) HasIsMuted() bool`
+
+HasIsMuted returns a boolean if a field has been set.
 
 ### GetBehavior
 

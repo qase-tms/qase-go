@@ -32,6 +32,7 @@ type TestCasebulkCasesInner struct {
 	Type           *int32  `json:"type,omitempty"`
 	Layer          *int32  `json:"layer,omitempty"`
 	IsFlaky        *int32  `json:"is_flaky,omitempty"`
+	IsMuted        *bool   `json:"is_muted,omitempty"`
 	SuiteId        *int64  `json:"suite_id,omitempty"`
 	MilestoneId    *int64  `json:"milestone_id,omitempty"`
 	// Deprecated, use `isManual` and `isToBeAutomated` instead. Encodes the test case automation state as a single integer: `0` = manual, `1` = manual planned to be automated, `2` = automated. If both `automation` and `isManual`/`isToBeAutomated` are provided, `isManual` and `isToBeAutomated` take precedence.
@@ -393,6 +394,38 @@ func (o *TestCasebulkCasesInner) HasIsFlaky() bool {
 // SetIsFlaky gets a reference to the given int32 and assigns it to the IsFlaky field.
 func (o *TestCasebulkCasesInner) SetIsFlaky(v int32) {
 	o.IsFlaky = &v
+}
+
+// GetIsMuted returns the IsMuted field value if set, zero value otherwise.
+func (o *TestCasebulkCasesInner) GetIsMuted() bool {
+	if o == nil || IsNil(o.IsMuted) {
+		var ret bool
+		return ret
+	}
+	return *o.IsMuted
+}
+
+// GetIsMutedOk returns a tuple with the IsMuted field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *TestCasebulkCasesInner) GetIsMutedOk() (*bool, bool) {
+	if o == nil || IsNil(o.IsMuted) {
+		return nil, false
+	}
+	return o.IsMuted, true
+}
+
+// HasIsMuted returns a boolean if a field has been set.
+func (o *TestCasebulkCasesInner) HasIsMuted() bool {
+	if o != nil && !IsNil(o.IsMuted) {
+		return true
+	}
+
+	return false
+}
+
+// SetIsMuted gets a reference to the given bool and assigns it to the IsMuted field.
+func (o *TestCasebulkCasesInner) SetIsMuted(v bool) {
+	o.IsMuted = &v
 }
 
 // GetSuiteId returns the SuiteId field value if set, zero value otherwise.
@@ -963,6 +996,9 @@ func (o TestCasebulkCasesInner) ToMap() (map[string]interface{}, error) {
 	}
 	if !IsNil(o.IsFlaky) {
 		toSerialize["is_flaky"] = o.IsFlaky
+	}
+	if !IsNil(o.IsMuted) {
+		toSerialize["is_muted"] = o.IsMuted
 	}
 	if !IsNil(o.SuiteId) {
 		toSerialize["suite_id"] = o.SuiteId
